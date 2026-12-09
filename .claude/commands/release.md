@@ -9,7 +9,7 @@ triggers `.github/workflows/release.yml`, and a human approves the publish.
 1. Find the last release: `git describe --tags --abbrev=0 --match 'v*'` (none yet means the first release, so use the root commit).
 2. List what merged since then: `git log <tag>..origin/main --first-parent --oneline` and `gh pr list --state merged --base main --search "merged:>=<tag date>"`.
    Read each PR's description.
-3. Propose the bump. Get the old snapshot with `git show <tag>:api_surface.txt > /tmp/old_surface.txt` and run
+3. Propose the bump. First release (no prior tag): skip `bin/api-surface --diff` and propose 0.1.0. Otherwise get the old snapshot with `git show <tag>:api_surface.txt > /tmp/old_surface.txt` and run
    `bundle exec bin/api-surface --diff /tmp/old_surface.txt api_surface.txt --bump <level>`.
    - Any removal or breaking change: pre-1.0 is a minor bump, 1.0+ is major. The diff exits 1 if the bump is too small.
    - Additions only: minor pre-1.0 and after (patch for fixes, docs and internals only).
