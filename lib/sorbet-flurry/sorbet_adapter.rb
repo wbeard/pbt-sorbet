@@ -86,6 +86,11 @@ module Flurry
       type.recursively_valid?(value)
     end
 
+    T::Sig::WithoutRuntime.sig { params(type: T.untyped).returns(T::Boolean) }
+    def self.void?(type)
+      type.is_a?(T::Private::Types::Void)
+    end
+
     T::Sig::WithoutRuntime.sig { params(type: T.untyped).returns(T::Array[T.untyped]) }
     def self.union_kind(type)
       raws = type.types.filter_map { |t| t.raw_type if t.respond_to?(:raw_type) }

@@ -47,4 +47,13 @@ module Flurry
     compiler = Compiler.new(config: @config.dup.freeze, scope: Scope.new)
     SigReader.new(compiler).arbitrary(method, overrides)
   end
+
+  # True when `value` satisfies the method's sig return type, checked recursively; any value is fine for `void`.
+  sig { params(meth: T.untyped, value: T.untyped).returns(T::Boolean) }
+  def self.valid_return?(meth, value)
+    sig = SorbetAdapter.signature(meth)
+    raise NoSigError, "no sig for #{SigReader.label(meth)}" unless sig
+
+    SorbetAdapter.void?(sig.return_type) || SorbetAdapter.recursively_valid?(sig.return_type, value)
+  end
 end

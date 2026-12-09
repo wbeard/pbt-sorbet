@@ -8,6 +8,12 @@ module Flurry
 
     POSITIONAL = %i[req opt rest].freeze
 
+    T::Sig::WithoutRuntime.sig { params(method: T.untyped).returns(String) }
+    def self.label(method)
+      owner = method.owner
+      owner.singleton_class? ? "#{owner.attached_object}.#{method.name}" : "#{owner}##{method.name}"
+    end
+
     # `path` and `depth` place the sig's parameters inside an enclosing type (a class built from its `initialize`).
     T::Sig::WithoutRuntime.sig { params(compiler: Compiler, path: T::Array[T.any(Symbol, String)], depth: Integer).void }
     def initialize(compiler, path: [], depth: 0)
@@ -109,9 +115,6 @@ module Flurry
     end
 
     T::Sig::WithoutRuntime.sig { params(method: T.untyped).returns(String) }
-    def label(method)
-      owner = method.owner
-      owner.singleton_class? ? "#{owner.attached_object}.#{method.name}" : "#{owner}##{method.name}"
-    end
+    def label(method) = self.class.label(method)
   end
 end
