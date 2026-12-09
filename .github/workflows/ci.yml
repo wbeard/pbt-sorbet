@@ -68,6 +68,30 @@ jobs:
           ruby-version: "3.3"
           bundler-cache: true
       - run: bundle exec rake properties
+  shrink_quality:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        pbt: [min, latest]
+    env:
+      FLURRY_PBT: ${{ matrix.pbt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+      - run: bundle exec rake test:shrink bench:shrink
+  agents_md:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+      - run: bin/check-agents-md
   package:
     runs-on: ubuntu-latest
     steps:
@@ -82,7 +106,7 @@ jobs:
 
   ci-ok:
     if: always()
-    needs: [lint, typecheck, boundary, unit, properties, package]
+    needs: [lint, typecheck, boundary, unit, properties, package, shrink_quality, agents_md]
     runs-on: ubuntu-latest
     steps:
       - env:
