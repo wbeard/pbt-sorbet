@@ -80,4 +80,13 @@ class PricingTest < Minitest::Test
   def test_refuses_untyped_until_overridden
     assert_raises(Flurry::UntypedError) { Flurry.args(Pricing.method(:cart_from_json)) }
   end
+
+  def test_accepts_a_per_parameter_override_for_the_untyped_param
+    meth = Pricing.method(:cart_from_json)
+    Pbt.assert do
+      Pbt.property(Flurry.args(meth, payload: Pbt.constant({ "items" => [] }))) do |args|
+        assert_empty args.call(meth).items
+      end
+    end
+  end
 end

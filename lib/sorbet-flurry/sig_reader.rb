@@ -38,6 +38,7 @@ module Flurry
       sig = SorbetAdapter.signature(method)
       raise NoSigError, "no sig for #{label(method)}" unless sig
 
+      check_overrides(method, sig, overrides)
       slots = sig.parameters.select { |kind, _| POSITIONAL.include?(kind) } # rubocop:disable Style/HashSlice -- pairs, not a hash
       kinds = slots.map(&:first)
       positional = tuple(slots.map { |kind, name| slot(method, sig, kind, name, overrides) })
@@ -49,6 +50,19 @@ module Flurry
     end
 
     private
+
+    T::Sig::WithoutRuntime.sig { params(method: T.untyped, sig: T.untyped, overrides: T::Hash[Symbol, T.untyped]).void }
+    def check_overrides(method, sig, overrides)
+      names = sig.parameters.filter_map { |kind, name| name unless kind == :block }
+      overrides.each do |name, arb|
+        unless names.include?(name)
+          raise Error, "no parameter :#{name} on #{label(method)} (parameters: #{names.join(", ")})"
+        end
+        next if Registry.arbitrary?(arb)
+
+        raise Error, "override for parameter :#{name} must be a Pbt arbitrary, got #{arb.class}"
+      end
+    end
 
     T::Sig::WithoutRuntime.sig { params(arbs: T::Array[T.untyped]).returns(T.untyped) }
     def tuple(arbs) = Pbt.tuple(*T.unsafe(arbs))

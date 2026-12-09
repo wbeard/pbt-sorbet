@@ -77,4 +77,13 @@ RSpec.describe Pricing do
   it "refuses T.untyped until overridden" do
     expect { Flurry.args(described_class.method(:cart_from_json)) }.to raise_error(Flurry::UntypedError)
   end
+
+  it "accepts a per-parameter override for the T.untyped param" do
+    meth = described_class.method(:cart_from_json)
+    Pbt.assert do
+      Pbt.property(Flurry.args(meth, payload: Pbt.constant({ "items" => [] }))) do |args|
+        expect(args.call(meth).items).to eq([])
+      end
+    end
+  end
 end
