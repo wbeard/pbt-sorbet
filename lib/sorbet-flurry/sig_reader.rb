@@ -42,6 +42,7 @@ module Flurry
       raise NoSigError, "no sig for #{label(method)}" unless sig
 
       check_overrides(method, sig, overrides)
+      check_block(method, sig)
       slots = sig.parameters.select { |kind, _| POSITIONAL.include?(kind) } # rubocop:disable Style/HashSlice -- pairs, not a hash
       kinds = slots.map(&:first)
       positional = tuple(slots.map { |kind, name| slot(method, sig, kind, name, overrides) })
@@ -65,6 +66,19 @@ module Flurry
 
         raise Error, "override for parameter :#{name} must be a Pbt arbitrary, got #{arb.class}"
       end
+    end
+
+    # A non-nilable block makes every generated call fail, so it is rejected at build; a nilable one gets no block.
+    T::Sig::WithoutRuntime.sig { params(method: T.untyped, sig: T.untyped).void }
+    def check_block(method, sig)
+      return unless SorbetAdapter.required_block?(sig)
+
+      name = sig.parameters.find { |k, _| k == :block }&.last
+      raise UnsupportedTypeError.new(
+        "can't generate block parameter :#{name} of #{label(method)} (T.proc is not supported)\n  " \
+        "at path: #{[*@path, name].join(" → ")}\n  fix: declare it T.nilable(T.proc...) so no block is passed",
+        path: [*@path, name]
+      )
     end
 
     T::Sig::WithoutRuntime.sig { params(arbs: T::Array[T.untyped]).returns(T.untyped) }

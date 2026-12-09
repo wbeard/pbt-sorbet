@@ -72,6 +72,15 @@ module Flurry
                     return_type: sig.return_type, parameters: sig.parameters)
     end
 
+    # A block parameter whose type is not nilable: every call must pass a block, which Flurry cannot generate.
+    T::Sig::WithoutRuntime.sig { params(sig: Signature).returns(T::Boolean) }
+    def self.required_block?(sig)
+      type = sig.block_type
+      return false unless type
+
+      !(type.is_a?(T::Types::Union) && type.types.any? { |t| nil_type?(t) })
+    end
+
     # Types mentioned by a class's `initialize` sig (none without a sig).
     T::Sig::WithoutRuntime.sig { params(klass: T.untyped).returns(T::Array[T.untyped]) }
     def self.init_types(klass)
