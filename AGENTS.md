@@ -16,6 +16,7 @@ bundle exec rake typecheck              # srb tc
 bundle exec rake boundary test lint typecheck   # no-ci full local gate (also the default rake task)
 bundle exec rake test:shrink            # shrink benchmark cases a-m x seeds 1-3
 bundle exec rake performance           # timing guards (test/performance_test.rb; excluded from rake test, one CI leg)
+bundle exec bin/check-readme            # run README.md's ruby blocks, one process per section (CI job readme)
 bundle exec rake bench:shrink           # per-case shrink steps and ms; fails if steps > 1.5x bench/shrink_baseline.json
 bundle exec rake bench:shrink:record    # no-ci rewrite the baseline (run only for an intended encoding change)
 bundle exec ruby -Itest -Ilib test/merge_pr_test.rb   # one test file

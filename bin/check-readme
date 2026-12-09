@@ -1,0 +1,25 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Runs README.md's ```ruby blocks (skipping any whose first line is `# no-run`). Each `##` section's blocks are
+# concatenated and run in their own `ruby` process from the repo root, so sections cannot collide.
+require "tempfile"
+
+root = File.expand_path("..", __dir__)
+readme = File.read(File.join(root, "README.md"))
+sections = readme.split(/^## /).drop(1).filter_map do |sec|
+  title = sec.lines.first.strip
+  code = sec.scan(/^```ruby\n(.*?)^```/m).map(&:first).reject { _1.start_with?("# no-run") }
+  [title, code.join("\n")] unless code.empty?
+end
+abort "no runnable blocks in README.md" if sections.empty?
+
+failed = sections.reject do |title, code|
+  puts "README: #{title}"
+  Tempfile.create(["readme", ".rb"], root) do |f|
+    f.write(code)
+    f.flush
+    system(RbConfig.ruby, "-I#{File.join(root, "lib")}", f.path, chdir: root)
+  end
+end
+abort "README sections failed: #{failed.map(&:first).join(", ")}" unless failed.empty?
