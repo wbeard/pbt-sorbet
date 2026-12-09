@@ -1,0 +1,31 @@
+# frozen_string_literal: true
+
+require_relative "lib/sorbet-flurry/version"
+
+Gem::Specification.new do |spec|
+  spec.name = "sorbet-flurry"
+  spec.version = Flurry::VERSION
+  spec.authors = ["Flurry contributors"]
+  spec.summary = "Compile Sorbet types into pbt arbitraries."
+  spec.homepage = "https://github.com/<org>/sorbet-flurry"
+  spec.license = "MIT"
+  spec.required_ruby_version = ">= 3.3"
+  spec.files = Dir["lib/**/*.rb", "README.md", "CHANGELOG.md", "LICENSE.txt"]
+  spec.require_paths = ["lib"]
+  spec.metadata["rubygems_mfa_required"] = "true"
+
+  spec.add_dependency "pbt", ">= 1.0", "< 2"
+  spec.add_dependency "sorbet-runtime"
+
+  spec.add_development_dependency "minitest"
+  spec.add_development_dependency "mutant"
+  spec.add_development_dependency "mutant-minitest"
+  spec.add_development_dependency "prism", ">= 1.0"
+  spec.add_development_dependency "rake"
+  spec.add_development_dependency "rubocop"
+  spec.add_development_dependency "rubocop-performance"
+  spec.add_development_dependency "rubocop-sorbet"
+  spec.add_development_dependency "simplecov"
+  spec.add_development_dependency "sorbet"
+  spec.add_development_dependency "tapioca"
+end

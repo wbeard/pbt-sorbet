@@ -1,1 +1,7 @@
 .superpowers/
+/.bundle/
+/vendor/
+/coverage/
+/tmp/
+*.gem
+Gemfile.lock

@@ -1,0 +1,45 @@
+plugins:
+  - rubocop-sorbet
+  - rubocop-performance
+
+require:
+  - ./.rubocop/no_randomness
+  - ./.rubocop/no_pbt_metaprogramming
+
+AllCops:
+  TargetRubyVersion: 3.3
+  NewCops: enable
+  SuggestExtensions: false
+  Exclude:
+    - sorbet/**/*
+    - vendor/**/*
+    - tmp/**/*
+
+Style/Documentation:
+  Enabled: false
+Metrics/BlockLength:
+  Exclude: ["test/**/*"]
+Metrics/MethodLength:
+  Max: 20
+Layout/LineLength:
+  Max: 120
+
+Flurry/NoRandomness:
+  Include: ["lib/**/*.rb"]
+Flurry/NoPbtMetaprogramming:
+  Include: ["lib/**/*.rb"]
+
+Style/StringLiterals:
+  EnforcedStyle: double_quotes
+Style/StringLiteralsInInterpolation:
+  EnforcedStyle: double_quotes
+Sorbet/FalseSigil:
+  Enabled: false
+Sorbet/StrictSigil:
+  Include: ["lib/**/*.rb"]
+Gemspec/DevelopmentDependencies:
+  Enabled: false
+Naming/FileName:
+  Exclude: ["lib/sorbet-flurry.rb"]
+Metrics/AbcSize:
+  Exclude: ["test/**/*"]
