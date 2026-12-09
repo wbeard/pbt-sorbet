@@ -1,0 +1,24 @@
+usage: opensource
+integration:
+  name: minitest
+includes:
+  - lib
+  - test
+requires:
+  - sorbet-flurry
+matcher:
+  subjects:
+    - Flurry::Compiler*
+  ignore:
+    # Equivalent mutants: these change only how eagerly or by which structure branches are built, never the values
+    # generated (pinned by compiler_recursion_test and compiler_mutation_test).
+    - Flurry::Compiler#choose   # index tuple vs bind: same values, different shrink tree; threshold 4 is a policy
+    - Flurry::Compiler#lazily   # memo key and stack dup are caching/laziness only
+    - Flurry::Compiler#parts    # recursion search order/dedup; a missed edge only makes a branch lazy later
+    - Flurry::Compiler#recursive? # same: detection happens again at the next level
+    # Flurry::SigReader* is added with the sig helpers (Task 16).
+mutation:
+  timeout: 10.0
+  ignore_patterns:
+    # Equivalent: T.let type arguments are only read by `srb tc`, and the runtime never checks them.
+    - 'send{selector=let}'

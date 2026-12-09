@@ -5,6 +5,8 @@ require "support/recursive_fixtures"
 require "support/shrink_bench"
 
 class CompilerRecursionTest < Minitest::Test # rubocop:disable Metrics/ClassLength
+  cover "Flurry::Compiler*"
+
   include ShrinkBench::Assertions
 
   Testing = Flurry::Testing

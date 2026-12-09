@@ -3,6 +3,8 @@
 require "test_helper"
 
 class ValidityPropertyTest < Minitest::Test
+  cover "Flurry::Compiler*"
+
   Testing = Flurry::Testing
 
   def test_generated_values_match_type

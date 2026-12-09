@@ -3,6 +3,8 @@
 require "test_helper"
 
 class CompilerExtraShapesTest < Minitest::Test
+  cover "Flurry::Compiler*"
+
   def teardown = Flurry.reset!
 
   def minimal(type, &holds)

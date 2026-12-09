@@ -1,0 +1,20 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Opens a `nightly-failure` issue listing the failed nightly jobs (NEEDS_JSON = toJSON(needs)) and how to replay.
+require "json"
+
+env = ENV.fetch("GITHUB_RUN_ID")
+failed = JSON.parse(ENV.fetch("NEEDS_JSON")).select { |_, v| v["result"] == "failure" }.keys
+url = "#{ENV.fetch("GITHUB_SERVER_URL")}/#{ENV.fetch("GITHUB_REPOSITORY")}/actions/runs/#{env}"
+body = <<~BODY
+  Nightly run #{url} failed: #{failed.join(", ")}.
+
+  Property shards seed with `#{env}-<shard>` (shard 0-19). Replay one:
+
+  ```sh
+  FLURRY_TEST_SEED=#{env}-<shard> bundle exec rake properties
+  ```
+BODY
+system("gh", "issue", "create", "--label", "nightly-failure", "--title", "Nightly failure (run #{env})",
+       "--body", body) || abort("gh issue create failed")

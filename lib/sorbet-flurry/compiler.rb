@@ -61,9 +61,9 @@ module Flurry
       in [:array | :set, elem] then sequence(kind.first == :set, elem, path, depth)
       in [:hash, keys, values] then dictionary(keys, values, path, depth)
       in [:tuple, types]
-        Pbt.tuple(*T.unsafe(types.each_with_index.map { |t, i| compile(t, path: [*path, i], depth: depth) }))
+        Pbt.tuple(*T.unsafe(types.each_with_index.map { |t, i| item(t, [*path, i], depth) }))
       in [:shape, types]
-        Pbt.fixed_hash(types.to_h { |k, t| [k, compile(t, path: [*path, k], depth: depth)] })
+        Pbt.fixed_hash(types.to_h { |k, t| [k, item(t, [*path, k], depth)] })
       end
     end
 

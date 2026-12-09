@@ -1,0 +1,34 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "json"
+require "open3"
+require "tmpdir"
+
+class NightlyReportTest < Minitest::Test
+  ROOT = File.expand_path("..", __dir__)
+
+  def run_report(needs)
+    Dir.mktmpdir do |dir|
+      log = File.join(dir, "log")
+      env = { "PATH" => "#{File.join(ROOT, "test/fake_gh")}:#{ENV.fetch("PATH")}", "FAKE_GH_LOG" => log,
+              "NEEDS_JSON" => JSON.generate(needs), "GITHUB_RUN_ID" => "555",
+              "GITHUB_SERVER_URL" => "https://github.com", "GITHUB_REPOSITORY" => "o/r" }
+      _, err, st = Open3.capture3(env, File.join(ROOT, "bin/nightly-report"))
+      [err, st, File.exist?(log) ? File.readlines(log, chomp: true) : []]
+    end
+  end
+
+  def test_creates_labelled_issue_with_seed_and_replay_command
+    _, st, log = run_report("random_seeds" => { "result" => "failure" }, "mutant_full" => { "result" => "success" })
+    assert_predicate st, :success?
+    call = log.join("\n") # the body spans lines
+    assert_match(/\Aissue create /, call)
+    assert_equal 1, call.scan("issue create").size
+    assert_includes call, "--label nightly-failure"
+    assert_includes call, "random_seeds"
+    refute_includes call, "mutant_full"
+    assert_includes call, "FLURRY_TEST_SEED=555-<shard> bundle exec rake properties"
+    assert_includes call, "https://github.com/o/r/actions/runs/555"
+  end
+end

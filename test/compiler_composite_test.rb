@@ -4,6 +4,8 @@ require "test_helper"
 require "support/fixtures"
 
 class CompilerCompositeTest < Minitest::Test
+  cover "Flurry::Compiler*"
+
   def teardown = Flurry.reset!
 
   def assert_all_valid(type, arb = Flurry.from(type))

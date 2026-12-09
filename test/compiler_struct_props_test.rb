@@ -5,6 +5,8 @@ require "support/fixtures"
 require "support/shrink_bench"
 
 class CompilerStructPropsTest < Minitest::Test
+  cover "Flurry::Compiler*"
+
   include ShrinkBench::Assertions
 
   def draws(type, runs = 200)
