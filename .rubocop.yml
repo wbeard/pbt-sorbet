@@ -18,7 +18,7 @@ AllCops:
 Style/Documentation:
   Enabled: false
 Metrics/BlockLength:
-  Exclude: ["test/**/*"]
+  Exclude: ["test/**/*", "examples/**/*"]
 Metrics/MethodLength:
   Max: 20
 Layout/LineLength:
@@ -37,9 +37,11 @@ Sorbet/FalseSigil:
   Enabled: false
 Sorbet/StrictSigil:
   Include: ["lib/**/*.rb"]
+Style/OneClassPerFile:
+  Exclude: ["test/**/*", "examples/**/*"]
 Gemspec/DevelopmentDependencies:
   Enabled: false
 Naming/FileName:
   Exclude: ["lib/sorbet-flurry.rb"]
 Metrics/AbcSize:
-  Exclude: ["test/**/*"]
+  Exclude: ["test/**/*", "examples/**/*"]

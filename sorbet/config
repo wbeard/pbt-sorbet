@@ -4,3 +4,4 @@
 --ignore=/tmp
 --ignore=/test
 --ignore=/.rubocop
+--ignore=/examples
