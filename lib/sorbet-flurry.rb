@@ -8,6 +8,7 @@ require_relative "sorbet-flurry/errors"
 require_relative "sorbet-flurry/config"
 require_relative "sorbet-flurry/sorbet_adapter"
 require_relative "sorbet-flurry/omit"
+require_relative "sorbet-flurry/registry"
 require_relative "sorbet-flurry/scope"
 require_relative "sorbet-flurry/compiler"
 require_relative "sorbet-flurry/args"
@@ -17,6 +18,7 @@ module Flurry
   extend T::Sig
 
   @config = T.let(Config.new, Config)
+  @registry = T.let(Registry.new, Registry)
 
   sig { returns(Config) }
   def self.config = @config
@@ -28,9 +30,16 @@ module Flurry
     yield(@config)
   end
 
+  # Project-wide generator for `type`; scoped `types:` overrides still win. The block must return a Pbt arbitrary.
+  sig { params(type: T.untyped, blk: T.nilable(T.proc.returns(T.untyped))).void }
+  def self.register(type, &blk) # rubocop:disable Naming/BlockForwarding, Style/ArgumentsForwarding -- the runtime sig needs the named block
+    @registry.register(type, &blk) # rubocop:disable Naming/BlockForwarding, Style/ArgumentsForwarding -- ditto
+  end
+
   sig { void }
   def self.reset!
     @config = Config.new
+    @registry = Registry.new
   end
 
   # Config is snapshotted here, so later `configure` calls never change an arbitrary already built.
@@ -38,13 +47,13 @@ module Flurry
   def self.from(type, types: {})
     snapshot = @config.dup.freeze
     label = SorbetAdapter.coerce(type).name
-    Compiler.new(config: snapshot, scope: Scope.new(types: types), label: label).compile(type)
+    Compiler.new(config: snapshot, scope: Scope.new(types: types, registry: @registry), label: label).compile(type)
   end
 
   # Arbitrary of Flurry::Args for a method, read from its sig. `overrides` replace a parameter's arbitrary.
   sig { params(method: T.untyped, overrides: T.untyped).returns(T.untyped) }
   def self.args(method, **overrides)
-    compiler = Compiler.new(config: @config.dup.freeze, scope: Scope.new)
+    compiler = Compiler.new(config: @config.dup.freeze, scope: Scope.new(registry: @registry))
     SigReader.new(compiler).arbitrary(method, overrides)
   end
 

@@ -12,8 +12,7 @@ class PricingTest < Minitest::Test
   def quote_method = Pricing.instance_method(:quote)
 
   # Naive Pricing has a real bug: a negative quantity or price gives a negative total. Flurry finds it and pbt
-  # shrinks to one item with a single -1 field. To state the precondition instead, constrain the generated
-  # Integers with a scoped `types:` override (Task 20).
+  # shrinks to one item with a single -1 field. The next test states the precondition instead.
   def test_never_quotes_a_negative_total_fails_finding_the_negative_price_bug
     (1..3).each do |seed|
       e = assert_raises(Pbt::PropertyFailure) do
@@ -26,6 +25,31 @@ class PricingTest < Minitest::Test
         e.message
       )
     end
+  end
+
+  def test_never_quotes_a_negative_total_given_non_negative_amounts_passes_with_scoped_types_override
+    carts = Flurry.from(Cart, types: { Integer => Pbt.integer(min: 0) })
+    Pbt.assert do
+      Pbt.property(carts) { |cart| assert_operator Pricing.new(tax_rate: 0.0).quote(cart).total_cents, :>=, 0 }
+    end
+  end
+
+  def test_uses_a_registered_line_item_generator_everywhere
+    Flurry.register(LineItem) do
+      Pbt.fixed_hash(
+        { sku: Pbt.ascii_string(min: 3, max: 8).map { "SKU-#{_1}" },
+          quantity: Pbt.integer(min: 1, max: 50),
+          unit_price_cents: Pbt.integer(min: 1, max: 100_000) }
+      ).map { LineItem.new(**_1) }
+    end
+    Pbt.assert do
+      Pbt.property(Flurry.args(quote_method)) do |args|
+        assert_operator args.call(quote_method).total_cents, :>=, 0
+        args.positional.first.items.each { |i| assert i.sku.start_with?("SKU-") }
+      end
+    end
+  ensure
+    Flurry.reset!
   end
 
   def test_quotes_are_internally_consistent

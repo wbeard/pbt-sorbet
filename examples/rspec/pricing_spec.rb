@@ -13,8 +13,7 @@ RSpec.describe Pricing do
   let(:quote_method) { described_class.instance_method(:quote) }
 
   # Naive Pricing has a real bug: a negative quantity or price gives a negative total. Flurry finds it and pbt
-  # shrinks to one item with a single -1 field. To state the precondition instead, constrain the generated
-  # Integers with a scoped `types:` override (Task 20).
+  # shrinks to one item with a single -1 field. The next example states the precondition instead.
   it "never quotes a negative total (fails: finds the negative-price bug)" do
     (1..3).each do |seed|
       expect do
@@ -23,6 +22,31 @@ RSpec.describe Pricing do
         end
       end.to raise_error(Pbt::PropertyFailure, counterexample)
     end
+  end
+
+  it "never quotes a negative total given non-negative amounts (passes: scoped types: override)" do
+    carts = Flurry.from(Cart, types: { Integer => Pbt.integer(min: 0) })
+    Pbt.assert do
+      Pbt.property(carts) { |cart| expect(described_class.new(tax_rate: 0.0).quote(cart).total_cents).to be >= 0 }
+    end
+  end
+
+  it "uses a registered LineItem generator everywhere" do
+    Flurry.register(LineItem) do
+      Pbt.fixed_hash(
+        { sku: Pbt.ascii_string(min: 3, max: 8).map { "SKU-#{_1}" },
+          quantity: Pbt.integer(min: 1, max: 50),
+          unit_price_cents: Pbt.integer(min: 1, max: 100_000) }
+      ).map { LineItem.new(**_1) }
+    end
+    Pbt.assert do
+      Pbt.property(Flurry.args(quote_method)) do |args|
+        expect(args.call(quote_method).total_cents).to be >= 0
+        expect(args.positional.first.items).to all(have_attributes(sku: start_with("SKU-")))
+      end
+    end
+  ensure
+    Flurry.reset!
   end
 
   it "quotes are internally consistent" do

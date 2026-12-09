@@ -10,6 +10,8 @@ matcher:
   subjects:
     - Flurry::Compiler*
     - Flurry::SigReader*
+    - Flurry::Registry*
+    - Flurry::Scope*
 mutation:
   timeout: 10.0
   ignore_patterns:

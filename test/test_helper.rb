@@ -11,3 +11,12 @@ require "pbt"
 Minitest::Test.define_singleton_method(:cover) { |_expression| nil } unless Minitest::Test.respond_to?(:cover)
 require "sorbet-flurry/testing"
 require_relative "support/prism_refs"
+
+# Registry and config never leak between tests.
+module FlurryReset
+  def setup
+    super
+    Flurry.reset!
+  end
+end
+Minitest::Test.prepend(FlurryReset)
