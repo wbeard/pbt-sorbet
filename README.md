@@ -64,7 +64,7 @@ end
 # Per-parameter override: every keyword is a parameter name
 nonempty = Flurry.from(Cart).filter { _1.items.any? }
 Pbt.assert(num_runs: 20) do
-  Pbt.property(Flurry.args(quote, cart: nonempty)) { |args| raise "empty" if args.call(quote).subtotal_cents.nil? }
+  Pbt.property(Flurry.args(quote, cart: nonempty)) { |args| raise "empty" if args.positional.first.items.empty? }
 end
 ```
 
@@ -125,9 +125,10 @@ rescue Flurry::UntypedError => e
   puts e.message
 end
 
-# Fix: pass an arbitrary for the parameter.
+# Fix: pass an arbitrary for the parameter. The fixture reads "items" and "coupon", so keep those keys out.
+payload = Flurry.json(root: :object).filter { !_1.key?("items") && !_1.key?("coupon") }
 Pbt.assert(num_runs: 20) do
-  Pbt.property(Flurry.args(cart_from_json, payload: Flurry.from(T::Hash[String, Integer]))) do |args|
+  Pbt.property(Flurry.args(cart_from_json, payload: payload)) do |args|
     raise "bad return" unless Flurry.valid_return?(cart_from_json, args.call(cart_from_json))
   end
 end
@@ -164,6 +165,8 @@ end
 ```
 
 `string_max` and `array_max` must be Integers >= 1 and `max_depth` an Integer >= 0, otherwise `ArgumentError`; `Flurry.configure` needs a block. The root struct is depth 1, so `max_depth = 0` makes every recursive nilable nil. Configuration is snapshotted when an arbitrary is built (`Flurry.from`, `Flurry.args`, `Flurry.json`): later changes never affect arbitraries you already hold. `Flurry.reset!` restores the defaults and clears the registry.
+
+Flurry's defaults are `string_max = 20`, `array_max = 10` and `max_depth = 4`.
 
 Run options (`num_runs`, `seed`, `verbosity`) stay on `Pbt.assert`; Flurry adds none.
 

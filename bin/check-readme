@@ -5,11 +5,17 @@
 # concatenated and run in their own `ruby` process from the repo root, so sections cannot collide.
 require "tempfile"
 
+PROSE = ["Install", "Determinism", "Known limitations"].freeze
 root = File.expand_path("..", __dir__)
 readme = File.read(File.join(root, "README.md"))
 sections = readme.split(/^## /).drop(1).filter_map do |sec|
   title = sec.lines.first.strip
+  # No silent skips: every ruby/rb fence must be the exact runnable form.
+  sec.scan(/^```(ruby|rb)\w*[^\n]*$/) do
+    abort "README #{title}: unsupported fence #{Regexp.last_match(0).inspect}" unless Regexp.last_match(0) == "```ruby"
+  end
   code = sec.scan(/^```ruby\n(.*?)^```/m).map(&:first).reject { _1.start_with?("# no-run") }
+  abort "README section #{title.inspect} has no runnable ruby block" if code.empty? && !PROSE.include?(title)
   [title, code.join("\n")] unless code.empty?
 end
 abort "no runnable blocks in README.md" if sections.empty?
