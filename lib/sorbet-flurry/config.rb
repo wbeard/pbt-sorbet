@@ -6,7 +6,13 @@ module Flurry
     extend T::Sig
 
     sig { returns(Integer) }
-    attr_reader :string_max, :array_max, :max_depth
+    attr_reader :string_max
+
+    sig { returns(Integer) }
+    attr_reader :array_max
+
+    sig { returns(Integer) }
+    attr_reader :max_depth
 
     sig { void }
     def initialize
