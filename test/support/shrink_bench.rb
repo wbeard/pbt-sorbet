@@ -5,7 +5,7 @@ require "pbt"
 require "sorbet-flurry"
 require_relative "fixtures"
 
-# Shared by test/shrink/cases_test.rb and `rake bench:shrink`: cases a-h, each a type and a predicate that
+# Shared by test/shrink/cases_test.rb and `rake bench:shrink`: cases a-i, each a type and a predicate that
 # must hold; the property fails when it does not, and pbt shrinks to the minimal violating value.
 module ShrinkBench
   SEEDS = [1, 2, 3].freeze
@@ -23,7 +23,8 @@ module ShrinkBench
     "e" => [Cart, ->(v) { carts_qty([v]) <= 10 }, one_cart],
     "f" => [Cart, ->(v) { v.coupon.nil? || v.items.any? }, Cart.new(items: [], coupon: "")],
     "g" => [T::Array[T.any(Integer, String)], ->(v) { v.none?(String) }, [""]],
-    "h" => [T::Array[Cart], ->(v) { carts_qty(v) <= 10 }, ->(v) { v.size == 1 && one_cart.call(v[0]) }]
+    "h" => [T::Array[Cart], ->(v) { carts_qty(v) <= 10 }, ->(v) { v.size == 1 && one_cart.call(v[0]) }],
+    "i" => [Float, ->(v) { v <= 100.0 }, ->(v) { v > 100.0 && v < 100.01 }]
   }.freeze
 
   def self.property(type, holds)
