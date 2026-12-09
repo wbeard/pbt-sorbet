@@ -155,7 +155,7 @@ module Flurry
       init = klass.instance_method(:initialize)
       args = constructing(klass, path, escaped) do
         if SorbetAdapter.signature(init)
-          SigReader.new(self, path: path, depth: depth + 1).arguments(init, {})
+          SigReader.new(self, path: path, depth: depth + 1, overridable: false).arguments(init, {})
         elsif init.arity.zero?
           Pbt.constant(Args.new(receiver: nil, positional: [], keywords: {}))
         else

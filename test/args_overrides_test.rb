@@ -17,6 +17,9 @@ class ArgsOverridesTest < Minitest::Test
     sig { params(payload: T::Hash[String, T.untyped]).void }
     def self.from_json(payload); end
 
+    sig { params(items: Integer, opts: Integer, blk: T.proc.void).void }
+    def splats(*items, **opts, &blk); end # rubocop:disable Naming/BlockForwarding -- sig names the block
+
     sig { params(first: Integer, second: Integer, req: Integer, opt: Integer).void }
     def mixed(first, second = 0, req:, opt: 0); end
   end
@@ -64,5 +67,17 @@ class ArgsOverridesTest < Minitest::Test
       seen << args.keywords.key?(:opt)
     end
     assert_equal 2, seen.uniq.size
+  end
+
+  def test_rest_and_kwrest_overrides_replace_the_whole_collection
+    meth = Pricing.instance_method(:splats)
+    each_arg(Flurry.args(meth, items: Pbt.constant([1, 2, 3]), opts: Pbt.constant({ x: 1 }))) do |args|
+      raise "rest lost" unless args.positional == [1, 2, 3] && args.keywords == { x: 1 }
+    end
+  end
+
+  def test_block_param_is_not_overridable
+    e = assert_raises(Flurry::Error) { Flurry.args(Pricing.instance_method(:splats), blk: Pbt.integer) }
+    assert_equal "no parameter :blk on ArgsOverridesTest::Pricing#splats (parameters: items, opts)", e.message
   end
 end

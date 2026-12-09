@@ -3,7 +3,7 @@
 
 module Flurry
   # Method -> arbitrary of Flurry::Args, read from the method's sig.
-  class SigReader
+  class SigReader # rubocop:disable Metrics/ClassLength -- one reader for every parameter kind
     extend T::Sig
 
     POSITIONAL = %i[req opt rest].freeze
@@ -15,9 +15,12 @@ module Flurry
     end
 
     # `path` and `depth` place the sig's parameters inside an enclosing type (a class built from its `initialize`).
-    T::Sig::WithoutRuntime.sig { params(compiler: Compiler, path: T::Array[T.any(Symbol, String)], depth: Integer).void }
-    def initialize(compiler, path: [], depth: 0)
+    T::Sig::WithoutRuntime.sig do
+      params(compiler: Compiler, path: T::Array[T.any(Symbol, String)], depth: Integer, overridable: T::Boolean).void
+    end
+    def initialize(compiler, path: [], depth: 0, overridable: true)
       @compiler = compiler
+      @overridable = overridable
       @path = path
       @depth = depth
     end
@@ -107,7 +110,8 @@ module Flurry
     def param_arbitrary(method, name, type, overrides)
       overrides.fetch(name) { @compiler.compile(type, path: [*@path, name], depth: @depth) }
     rescue UntypedError => e
-      raise UntypedError.new(e.path, label: "#{label(method)}(#{name})", param: name)
+      raise UntypedError.new(e.path, label: "#{label(method)}(#{name})", param: (name if @overridable),
+                                     register: (method.owner unless @overridable))
     end
 
     # Ruby fills optional positionals left to right, so the first omitted one drops every later optional and the

@@ -103,6 +103,8 @@ end
 Flurry.args(Pricing.instance_method(:quote), cart: Flurry.from(Cart).filter { _1.items.any? })   # per-parameter override
 ```
 
+Every keyword is a parameter name, so `Flurry.args` has no `types:`; scoped type overrides for args come via `Flurry.register` or per-parameter overrides.
+
 A method without a sig raises `Flurry::NoSigError`.
 
 ### Flurry.valid_return?

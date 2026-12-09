@@ -185,6 +185,25 @@ class ReceiversTest < Minitest::Test
     Flurry.reset!
   end
 
+  class NeedsThing
+    extend T::Sig
+
+    sig { params(thing: T.untyped).void }
+    def initialize(thing) = @thing = thing
+
+    sig { params(rate: Integer).void }
+    def run(rate); end
+  end
+
+  def test_untyped_receiver_initialize_param_hints_register_not_override
+    e = assert_raises(Flurry::UntypedError) { Flurry.args(NeedsThing.instance_method(:run)) }
+    assert_equal <<~MSG.chomp, e.message
+      can't generate #{NeedsThing}#initialize(thing)
+        at path: receiver → thing → T.untyped
+        fix: register a generator with `Flurry.register(#{NeedsThing})` or tighten the sig
+    MSG
+  end
+
   def test_nested_user_class_errors_carry_the_full_path
     e = assert_raises(Flurry::UntypedError) { Flurry.from(Outer) }
     assert_equal %i[inner thing], e.path
