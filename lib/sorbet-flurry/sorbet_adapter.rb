@@ -6,6 +6,9 @@ module Flurry
   module SorbetAdapter
     extend T::Sig
 
+    # Classes not built through `initialize` (primitives; Object has nothing to generate); others go through it.
+    PRIMITIVES = T.let([Integer, String, Float, Symbol, NilClass, TrueClass, FalseClass, Object, BasicObject].freeze, T::Array[T.untyped])
+
     T::Sig::WithoutRuntime.sig { params(type: T.untyped).returns(T.untyped) }
     def self.coerce(type)
       T::Utils.coerce(type)
@@ -69,6 +72,15 @@ module Flurry
                     return_type: sig.return_type, parameters: sig.parameters)
     end
 
+    # Types mentioned by a class's `initialize` sig (none without a sig).
+    T::Sig::WithoutRuntime.sig { params(klass: T.untyped).returns(T::Array[T.untyped]) }
+    def self.init_types(klass)
+      sig = signature(klass.instance_method(:initialize))
+      return [] unless sig
+
+      [*sig.arg_types.map(&:last), *sig.kwarg_types.values, sig.rest_type, sig.keyrest_type].compact
+    end
+
     T::Sig::WithoutRuntime.sig { params(type: T.untyped, value: T.untyped).returns(T::Boolean) }
     def self.recursively_valid?(type, value)
       type.recursively_valid?(value)
@@ -88,6 +100,7 @@ module Flurry
       klass = type.raw_type
       if klass < T::Enum then [:enum, klass]
       elsif klass < T::Struct then [:struct, klass]
+      elsif klass.is_a?(Class) && !PRIMITIVES.include?(klass) then [:class, klass]
       else [:simple, klass]
       end
     end

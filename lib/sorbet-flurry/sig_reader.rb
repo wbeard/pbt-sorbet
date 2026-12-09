@@ -8,14 +8,27 @@ module Flurry
 
     POSITIONAL = %i[req opt rest].freeze
 
-    sig { params(compiler: Compiler).void }
-    def initialize(compiler)
+    # `path` and `depth` place the sig's parameters inside an enclosing type (a class built from its `initialize`).
+    T::Sig::WithoutRuntime.sig { params(compiler: Compiler, path: T::Array[T.any(Symbol, String)], depth: Integer).void }
+    def initialize(compiler, path: [], depth: 0)
       @compiler = compiler
+      @path = path
+      @depth = depth
     end
 
-    # `overrides` replace a parameter's arbitrary (for `*rest` / `**kwrest`, the whole array / hash).
+    # `overrides` replace a parameter's arbitrary (for `*rest` / `**kwrest`, the whole array / hash). An unbound
+    # method also gets a receiver: an instance of its owner, built by the compiler (user classes via `initialize`).
     T::Sig::WithoutRuntime.sig { params(method: T.untyped, overrides: T::Hash[Symbol, T.untyped]).returns(T.untyped) }
-    def arbitrary(method, overrides) # rubocop:disable Metrics/AbcSize -- one pass over the sig's parameter kinds
+    def arbitrary(method, overrides)
+      args = arguments(method, overrides)
+      return args unless method.is_a?(UnboundMethod)
+
+      Pbt.tuple(@compiler.compile(method.owner, path: [:receiver]), args).map { |r, a| a.with(receiver: r) }
+    end
+
+    # Arguments only (receiver nil); the compiler uses this to construct a class from its `initialize` sig.
+    T::Sig::WithoutRuntime.sig { params(method: T.untyped, overrides: T::Hash[Symbol, T.untyped]).returns(T.untyped) }
+    def arguments(method, overrides) # rubocop:disable Metrics/AbcSize -- one pass over the sig's parameter kinds
       sig = SorbetAdapter.signature(method)
       raise NoSigError, "no sig for #{label(method)}" unless sig
 
@@ -35,8 +48,8 @@ module Flurry
     def tuple(arbs) = Pbt.tuple(*T.unsafe(arbs))
 
     T::Sig::WithoutRuntime.sig do
-      params(method: T.untyped, sig: T.untyped, kind: Symbol, name: Symbol, overrides: T::Hash[Symbol, T.untyped])
-        .returns(T.untyped)
+      params(method: T.untyped, sig: T.untyped, kind: Symbol, name: Symbol,
+             overrides: T::Hash[Symbol, T.untyped]).returns(T.untyped)
     end
     def slot(method, sig, kind, name, overrides)
       return rest_arbitrary(method, sig, :rest, overrides) if kind == :rest
@@ -46,8 +59,8 @@ module Flurry
     end
 
     T::Sig::WithoutRuntime.sig do
-      params(method: T.untyped, sig: T.untyped, overrides: T::Hash[Symbol, T.untyped])
-        .returns(T::Hash[Symbol, T.untyped])
+      params(method: T.untyped, sig: T.untyped,
+             overrides: T::Hash[Symbol, T.untyped]).returns(T::Hash[Symbol, T.untyped])
     end
     def keywords_of(method, sig, overrides)
       sig.kwarg_types.to_h do |name, type|
@@ -58,8 +71,7 @@ module Flurry
 
     # `*rest: X` means every element is an X, `**kwrest: X` every value; no `**kwrest` gives an empty hash.
     T::Sig::WithoutRuntime.sig do
-      params(method: T.untyped, sig: T.untyped, kind: Symbol, overrides: T::Hash[Symbol, T.untyped])
-        .returns(T.untyped)
+      params(method: T.untyped, sig: T.untyped, kind: Symbol, overrides: T::Hash[Symbol, T.untyped]).returns(T.untyped)
     end
     def rest_arbitrary(method, sig, kind, overrides)
       name = sig.parameters.find { |k, _| k == kind }&.last
@@ -70,11 +82,10 @@ module Flurry
     end
 
     T::Sig::WithoutRuntime.sig do
-      params(method: T.untyped, name: Symbol, type: T.untyped, overrides: T::Hash[Symbol, T.untyped])
-        .returns(T.untyped)
+      params(method: T.untyped, name: Symbol, type: T.untyped, overrides: T::Hash[Symbol, T.untyped]).returns(T.untyped)
     end
     def param_arbitrary(method, name, type, overrides)
-      overrides.fetch(name) { @compiler.compile(type, path: [name]) }
+      overrides.fetch(name) { @compiler.compile(type, path: [*@path, name], depth: @depth) }
     rescue UntypedError => e
       raise UntypedError.new(e.path, label: "#{label(method)}(#{name})", param: name)
     end
