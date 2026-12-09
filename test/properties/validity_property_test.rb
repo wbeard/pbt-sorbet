@@ -15,6 +15,17 @@ class ValidityPropertyTest < Minitest::Test
     end
   end
 
+  def test_every_shrink_candidate_is_valid
+    Pbt.assert(**Testing.run_options) do
+      Pbt.property(Testing.sorbet_type(max_depth: 3)) do |type|
+        seen = []
+        Pbt.check(seed: 1, num_runs: 5) { Pbt.property(Flurry.from(type)) { |v| (seen << v) && raise("always") } }
+        bad = seen.reject { |v| T::Utils.coerce(type).recursively_valid?(v) }
+        raise "invalid candidates for #{type}: #{bad.first(3).inspect}" unless bad.empty?
+      end
+    end
+  end
+
   def test_sorbet_type_depth_zero_is_leaf_only
     Pbt.assert(**Testing.run_options) do
       Pbt.property(Testing.sorbet_type(max_depth: 0)) do |t|
@@ -30,6 +41,7 @@ class ValidityPropertyTest < Minitest::Test
     Pbt.assert(**Testing.run_options) do
       Pbt.property(arb) do |klass|
         # Wide unions (> 4 branches) use Pbt.one_of, which does not shrink toward its first branch.
+        # Remove in Task 13 (wide nilable unions become nil-first).
         next if Flurry::SorbetAdapter.kind(klass.props[:slot][:type_object]) in [:union, [_, _, _, _, _, *]]
 
         min = Pbt.check(seed: 1, num_runs: 10) do
