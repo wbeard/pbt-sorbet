@@ -20,7 +20,6 @@ class BoundaryTest < Minitest::Test
   end
 
   def test_instruction_files_exist
-    skip "enabled in Task 4"
     %w[AGENTS.md CLAUDE.md REVIEW.md].each { |f| assert File.exist?(File.join(ROOT, f)), "#{f} missing" }
     assert_equal "@AGENTS.md", File.read(File.join(ROOT, "CLAUDE.md")).strip
     review = File.readlines(File.join(ROOT, "REVIEW.md"))

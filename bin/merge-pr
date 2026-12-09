@@ -1,0 +1,24 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# bin/merge-pr <number>: the only way agents merge (adds the PR to the merge queue)
+REVIEWER_LOGIN = "flurry-reviewer[bot]"
+
+require "json"
+require "open3"
+require_relative "lib/merge_gate"
+
+def gh_json(*args)
+  out, err, status = Open3.capture3("gh", *args)
+  abort "gh #{args.first(2).join(" ")} failed: #{err}" unless status.success?
+  JSON.parse(out)
+end
+
+number = Integer(ARGV.fetch(0))
+pr = gh_json("pr", "view", number.to_s, "--json", "number,isDraft,labels,headRefOid,statusCheckRollup")
+statuses = gh_json("api", "repos/{owner}/{repo}/commits/#{pr.fetch("headRefOid")}/statuses")
+
+verdict = MergeGate.verdict(pr, statuses, reviewer_login: REVIEWER_LOGIN)
+abort verdict unless verdict == :ok
+
+exec "gh", "pr", "merge", pr["number"].to_s, "--squash"

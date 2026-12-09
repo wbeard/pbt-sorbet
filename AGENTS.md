@@ -1,0 +1,61 @@
+# Flurry (gem `sorbet-flurry`)
+
+Compiles Sorbet types into pbt arbitraries. That is all: no forall, adapters or reporters (propose those in an issue).
+
+## Commands
+
+Run from the repo root, Ruby via mise (3.3).
+
+```sh
+mise install && bundle install          # setup
+bundle exec rake test                   # unit + property tests
+bundle exec rake boundary               # boundary + instruction-file tests
+bundle exec rake lint                   # RuboCop
+bundle exec rake typecheck              # srb tc
+bundle exec rake boundary test lint typecheck   # full local gate (also the default rake task)
+bundle exec ruby -Itest -Ilib test/merge_pr_test.rb   # one test file
+FLURRY_TEST_SEED=42 bundle exec rake test   # replay a property failure with its seed
+```
+
+Notes: `sorbet/config` ignores `/test`, so `srb tc` does not check tests. pbt min == latest (1.0.0), so the two
+CI matrix legs are identical for now. Later tasks add `bench:shrink` and more here.
+
+## Boundaries
+
+- sorbet-runtime internals (`T::Types::*`, `T::Private::*`) only in `lib/sorbet-flurry/sorbet_adapter.rb`.
+- pbt public API only (`Pbt.integer`, `Pbt.array`, ... no `Sample`, runner internals, private constants).
+- No RSpec/Minitest constants in `lib/`; Flurry must load with neither.
+- Runtime deps are exactly `pbt` and `sorbet-runtime`.
+
+## Invariants
+
+- No `rand`, `Random`, `SecureRandom`, `Time.now` in `lib/`; randomness comes only from pbt.
+- Validity checks use `recursively_valid?`, never `valid?`.
+- Union branches: nil first (index-tuple encoding); `Pbt.one_of` past four branches.
+- The depth limit (`max_depth`) forces nil. Defaults: `string_max = 20`, `array_max = 10`, `max_depth = 4`.
+- Property tests seed from `FLURRY_TEST_SEED` so failures reproduce.
+
+## When you change X, also do Y
+
+| Change | Also |
+| --- | --- |
+| new type kind | `Flurry::Testing.sorbet_type` coverage and a benchmark case |
+| encoding change | before/after `bench:shrink` numbers in the PR |
+| public API change | `api_surface.txt`, CHANGELOG, README |
+| sorbet adapter change | run the version matrix |
+| new command | add it here and make sure it runs |
+
+## Workflow
+
+`/ship`, `/steward` and the review skill are user-level skills, not shipped in this repo. Write the failing
+test first, implement, run the full local gate, open a PR whose description includes test evidence. Merge only
+with `bin/merge-pr <number>`: it needs green `ci-ok`, no draft, no `needs-human` label, and a clean `agent-review`
+status on the head commit posted by `flurry-reviewer[bot]`. At most 3 review rounds, then label `needs-human`.
+
+## Never do (deny rules match how a command is written; a wrapper would bypass them, so do not wrap)
+
+- `gh pr merge`: skips the gate that checks CI and the head-pinned review.
+- `git push origin main`, `git push --force`: main changes only through the merge queue; history is never rewritten.
+- `git tag`, `git push --tags`, `gh release`, `gem push`: publishing waits on a person.
+- `gh workflow run`, `gh api *pending_deployments*`: approving the `release` environment is a human's job.
+- Edit `bin/merge-pr`, `bin/lib/merge_gate.rb` or `.claude/settings.json`: the gate must not be editable by the agents it binds.
