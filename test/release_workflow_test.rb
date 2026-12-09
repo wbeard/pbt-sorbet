@@ -116,13 +116,14 @@ end
 class ReleaseTagTest < Minitest::Test
   ROOT = ReleaseWorkflowTest::ROOT
 
-  def release_tag(version, tags: [])
+  def release_tag(version, tags: [], homepage: nil)
     Dir.mktmpdir do |dir|
       File.write("#{dir}/version.rb", "VERSION = \"#{version}\"\n")
+      File.write("#{dir}/x.gemspec", "spec.homepage = \"#{homepage}\"\n") if homepage
       git = "cd #{dir} && git init -q && git -c user.email=a@b -c user.name=a commit -q --allow-empty -m x"
       tag_cmds = tags.map { |t| "git tag v#{t}" }.join(" && ")
       system([git, tag_cmds].reject(&:empty?).join(" && "), exception: true)
-      out, err, st = Open3.capture3(File.join(ROOT, "bin/release-tag"), "#{dir}/version.rb", chdir: dir)
+      out, err, st = Open3.capture3(File.join(ROOT, "bin/release-tag"), "#{dir}/version.rb", "#{dir}/x.gemspec", chdir: dir)
       [st.success?, out, err]
     end
   end
@@ -159,8 +160,24 @@ class ReleaseTagTest < Minitest::Test
     end
   end
 
+  def test_release_tag_aborts_while_homepage_has_org_placeholder
+    ok, out, err = release_tag("0.2.0", homepage: "https://github.com/ORG/sorbet-flurry")
+    refute ok
+    assert_empty out
+    assert_includes err, "/ORG/ placeholder"
+  end
+
+  def test_release_tag_accepts_a_real_homepage
+    assert_equal [true, "version=0.2.0\ncreated=true\n"],
+                 release_tag("0.2.0", homepage: "https://github.com/wbeard/sorbet-flurry").first(2)
+  end
+
   def test_release_tag_reads_real_version_file
-    out, = Open3.capture2(File.join(ROOT, "bin/release-tag"), chdir: ROOT)
-    assert_includes out, "version=#{Flurry::VERSION}"
+    Dir.mktmpdir do |dir|
+      File.write("#{dir}/x.gemspec", "spec.homepage = \"https://example.com/real\"\n")
+      out, = Open3.capture2(File.join(ROOT, "bin/release-tag"), "lib/sorbet-flurry/version.rb", "#{dir}/x.gemspec",
+                            chdir: ROOT)
+      assert_includes out, "version=#{Flurry::VERSION}"
+    end
   end
 end
