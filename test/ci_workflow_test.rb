@@ -62,4 +62,12 @@ class CiWorkflowTest < Minitest::Test
     assert_includes run, "gem install"
     assert_includes run, "Flurry.from(Integer)"
   end
+
+  def test_gemspec_floor_matches_min_gemfile_pin
+    root = File.expand_path("..", __dir__)
+    pin = File.read(File.join(root, "gemfiles/min.gemfile"))[/sorbet-runtime", "= ([\d.]+)"/, 1]
+    dep = Gem::Specification.load(File.join(root, "sorbet-flurry.gemspec")).runtime_dependencies
+                            .find { _1.name == "sorbet-runtime" }
+    assert_equal ">= #{pin}", dep.requirement.requirements.map { |op, v| "#{op} #{v}" }.join(", ")
+  end
 end

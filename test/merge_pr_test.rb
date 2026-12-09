@@ -20,9 +20,12 @@ class MergePrTest < Minitest::Test
   def run_gate(pull: GOOD_PR, statuses: [status("success")])
     Dir.mktmpdir do |dir|
       log = File.join(dir, "log")
-      env = { "PATH" => "#{File.join(ROOT, "test/fake_gh")}:#{ENV.fetch("PATH")}", "FAKE_GH_LOG" => log,
+      # Clean env (no RUBYOPT/BUNDLE_*) so bundler warnings never reach the exact-stderr assertions.
+      env = { "HOME" => ENV.fetch("HOME", dir),
+              "PATH" => "#{File.join(ROOT, "test/fake_gh")}:#{ENV.fetch("PATH")}", "FAKE_GH_LOG" => log,
               "FAKE_GH_PR" => JSON.generate(pull), "FAKE_GH_STATUSES" => JSON.generate(statuses) }
-      _, err, st = Open3.capture3(env, File.join(ROOT, "bin/merge-pr"), "7")
+      _, err, st = Open3.capture3(env, File.join(ROOT, "bin/merge-pr"), "7",
+                                  unsetenv_others: true)
       [err.strip, st, File.exist?(log) ? File.readlines(log, chomp: true) : []]
     end
   end

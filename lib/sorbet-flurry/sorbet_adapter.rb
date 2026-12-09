@@ -39,6 +39,7 @@ module Flurry
 
     T::Sig::WithoutRuntime.sig { params(klass: T.untyped).returns(T::Hash[Symbol, T.untyped]) }
     def self.props(klass)
+      # `rules[:_tnilable]` is a private sorbet-runtime key, verified back to 0.5.6539.
       klass.props.to_h do |name, rules|
         [name, { type: rules[:type_object], optional: rules.key?(:default) || rules[:_tnilable] ? true : false,
                  default: rules[:default] }]
