@@ -3,7 +3,7 @@
 require "test_helper"
 require_relative "support/fixtures"
 
-class RegistryTest < Minitest::Test
+class RegistryTest < Minitest::Test # rubocop:disable Metrics/ClassLength -- one test per pinned behavior
   cover "Flurry::Registry*"
   cover "Flurry::Scope*"
   cover "Flurry::Compiler*"
