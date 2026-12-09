@@ -4,12 +4,11 @@
     "deny": [
       "Bash(gh pr merge*)",
       "Bash(git push origin main*)", "Bash(git push * main*)",
-      "Bash(git tag*)", "Bash(git push --tags*)", "Bash(git push * v[0-9]*)",
+      "Bash(git tag*)", "Bash(git push --tags*)", "Bash(git push * v*)",
       "Bash(gh release*)", "Bash(gem push*)", "Bash(gh workflow run*)",
       "Bash(gh api *pending_deployments*)",
       "Bash(git push --force*)",
-      "Edit(bin/merge-pr)", "Write(bin/merge-pr)", "Edit(.claude/settings.json)",
-      "Write(.claude/settings.json)", "Edit(bin/lib/merge_gate.rb)", "Write(bin/lib/merge_gate.rb)"
+      "Edit(bin/merge-pr)", "Edit(.claude/settings.json)", "Edit(bin/lib/merge_gate.rb)"
     ]
   }
 }

@@ -59,3 +59,5 @@ status on the head commit posted by `flurry-reviewer[bot]`. At most 3 review rou
 - `git tag`, `git push --tags`, `gh release`, `gem push`: publishing waits on a person.
 - `gh workflow run`, `gh api *pending_deployments*`: approving the `release` environment is a human's job.
 - Edit `bin/merge-pr`, `bin/lib/merge_gate.rb` or `.claude/settings.json`: the gate must not be editable by the agents it binds.
+
+Deny rules are not a security boundary (`git -C`, `bash -c`, `env` prefixes bypass them); this list is the real rule.

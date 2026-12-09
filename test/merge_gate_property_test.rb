@@ -8,25 +8,28 @@ class MergeGatePropertyTest < Minitest::Test
   SEED = ENV.fetch("FLURRY_TEST_SEED", nil)&.to_i
   OPTS = SEED ? { seed: SEED } : {}.freeze
 
-  LABELS = ["needs-human", "bug", "ready", "needs-human "].freeze
-  CHECKS = %w[ci-ok lint test ci-ok2 Ci-Ok].freeze
+  # Weighted by repetition so most PRs are green and most status histories are mixed agent-reviews;
+  # otherwise the review rules are reached only a few percent of the time.
+  LABELS = ((["bug"] * 8) + %w[needs-human ready]).freeze
+  CHECKS = %w[lint test ci-ok2 Ci-Ok].freeze
   CONCLUSIONS = %w[SUCCESS FAILURE CANCELLED SKIPPED].freeze
-  CONTEXTS = %w[agent-review ci/other agent-review2].freeze
-  STATES = %w[success failure pending error].freeze
-  LOGINS = [REVIEWER, "williambeard", "someone", "flurry-reviewer"].freeze
+  CONTEXTS = ((["agent-review"] * 6) + %w[ci/other agent-review2]).freeze
+  STATES = ((["success"] * 4) + %w[failure pending error]).freeze
+  LOGINS = (([REVIEWER] * 3) + %w[williambeard someone flurry-reviewer]).freeze
 
   def pr_arb
-    Pbt.tuple(Pbt.boolean, Pbt.array(Pbt.constant_from(*LABELS), max: 3),
-              Pbt.array(Pbt.tuple(Pbt.constant_from(*CHECKS), Pbt.constant_from(*CONCLUSIONS)), max: 5))
-       .map do |draft, labels, rollup|
+    ci = Pbt.constant_from(*((["SUCCESS"] * 8) + %w[FAILURE SKIPPED]))
+    extra = Pbt.array(Pbt.tuple(Pbt.constant_from(*CHECKS), Pbt.constant_from(*CONCLUSIONS)), max: 3)
+    Pbt.tuple(Pbt.constant_from(*(([false] * 9) + [true])), Pbt.array(Pbt.constant_from(*LABELS), max: 2), ci, extra)
+       .map do |draft, labels, ci_state, rollup|
       { "isDraft" => draft, "headRefOid" => "abc1234def", "labels" => labels.map { { "name" => _1 } },
-        "statusCheckRollup" => rollup.map { |n, c| { "name" => n, "conclusion" => c } } }
+        "statusCheckRollup" => ([["ci-ok", ci_state]] + rollup).map { |n, c| { "name" => n, "conclusion" => c } } }
     end
   end
 
   def statuses_arb
     one = Pbt.tuple(Pbt.constant_from(*CONTEXTS), Pbt.constant_from(*STATES), Pbt.constant_from(*LOGINS))
-    Pbt.array(one, max: 5).map do |a|
+    Pbt.array(one, max: 4).map do |a|
       a.map do |c, s, l|
         { "context" => c, "state" => s, "creator" => { "login" => l } }
       end
@@ -60,6 +63,14 @@ class MergeGatePropertyTest < Minitest::Test
         raise "non-ok verdict must be a non-empty String" unless got == :ok || (got.is_a?(String) && !got.empty?)
       end
     end
+  end
+
+  def test_newest_wrong_login_beats_older_bot_success
+    pull = { "isDraft" => false, "headRefOid" => "abc1234def", "labels" => [],
+             "statusCheckRollup" => [{ "name" => "ci-ok", "conclusion" => "SUCCESS" }] }
+    st = [{ "context" => "agent-review", "state" => "success", "creator" => { "login" => "williambeard" } },
+          { "context" => "agent-review", "state" => "success", "creator" => { "login" => REVIEWER } }]
+    assert_equal "agent-review was not posted by #{REVIEWER}", MergeGate.verdict(pull, st, reviewer_login: REVIEWER)
   end
 
   def test_ok_is_reachable

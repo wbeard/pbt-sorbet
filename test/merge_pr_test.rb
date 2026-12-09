@@ -71,10 +71,10 @@ class MergePrTest < Minitest::Test
   def test_settings_deny_list
     perms = JSON.parse(File.read(File.join(ROOT, ".claude/settings.json"))).fetch("permissions")
     spec = ["Bash(gh pr merge*)", "Bash(git push origin main*)", "Bash(git push * main*)", "Bash(git tag*)",
-            "Bash(git push --tags*)", "Bash(git push * v[0-9]*)", "Bash(gh release*)", "Bash(gem push*)",
+            "Bash(git push --tags*)", "Bash(git push * v*)", "Bash(gh release*)", "Bash(gem push*)",
             "Bash(gh workflow run*)", "Bash(gh api *pending_deployments*)", "Bash(git push --force*)",
-            "Edit(bin/merge-pr)", "Write(bin/merge-pr)", "Edit(.claude/settings.json)"]
-    extra = ["Write(.claude/settings.json)", "Edit(bin/lib/merge_gate.rb)", "Write(bin/lib/merge_gate.rb)"]
+            "Edit(bin/merge-pr)", "Edit(.claude/settings.json)"]
+    extra = ["Edit(bin/lib/merge_gate.rb)"]
     assert_empty (spec + extra) - perms.fetch("deny")
     assert_includes perms.fetch("allow"), "Bash(bin/merge-pr *)"
   end

@@ -3,13 +3,9 @@
 
 # Stub gh for merge_pr_test: canned JSON from env, args logged to FAKE_GH_LOG.
 File.open(ENV.fetch("FAKE_GH_LOG"), "a") { _1.puts ARGV.join(" ") }
-case ARGV[0, 2]
-when %w[pr view] then puts ENV.fetch("FAKE_GH_PR")
-when %w[api repos/{owner}/{repo}/commits/abc1234def/statuses]
-  puts ENV.fetch("FAKE_GH_STATUSES")
-when %w[pr merge] then exit 0
-else
-  # an api call for any other path (e.g. another sha) gets no statuses
-  puts "[]" if ARGV[0] == "api"
-  exit 1 unless ARGV[0] == "api"
+if ARGV[0, 2] == %w[pr view] then puts ENV.fetch("FAKE_GH_PR")
+elsif ARGV[0, 2] == %w[pr merge] then exit 0
+elsif ARGV[0] == "api" # statuses exist only at the PR's head sha; any other path gets none
+  puts(ARGV[1] == "repos/{owner}/{repo}/commits/abc1234def/statuses" ? ENV.fetch("FAKE_GH_STATUSES") : "[]")
+else exit 1
 end
