@@ -17,6 +17,7 @@ module Flurry
       @in_progress = T.let([], T::Array[T.untyped])
       @memo = T.let({}, T::Hash[T.untyped, T.untyped])
       @pending = T.let([], T::Array[T.untyped])
+      @heights = T.let(Heights.new(scope), Heights)
     end
 
     # `escaped`: the caller is a lazy thunk, so reaching a struct already being compiled is the recursion itself.
@@ -36,7 +37,7 @@ module Flurry
       in [:array | :hash | :set | :tuple | :shape, *] then collection(kind, path, depth)
       in [:enum, klass] then Pbt.constant_from(*klass.values)
       in [:struct, klass] then struct(klass, path, depth, escaped)
-      in [:class, klass] then user_class(klass, path, depth, escaped)
+      in [:class, klass] then abstract_class(klass, path) || user_class(klass, path, depth, escaped)
       in [:union, branches] then union(branches, path: path, depth: depth)
       in [:untyped] then raise UntypedError.new(path, label: @label || type.name)
       else raise UnsupportedTypeError.new("can't compile #{type.name}", path: path)
@@ -103,7 +104,15 @@ module Flurry
 
     # A recursive collection element past max_depth: the collection collapses to empty.
     T::Sig::WithoutRuntime.sig { params(elem: T.untyped, depth: Integer).returns(T::Boolean) }
-    def exhausted?(elem, depth) = depth >= @config.max_depth && recursive?(elem)
+    def exhausted?(elem, depth) = recursive?(elem) && too_deep?(elem, depth)
+
+    # Expanding `type` at `depth` would nest past max_depth (its required props count). An unfinished type is never
+    # too deep here: it must be compiled so its missing terminator is reported.
+    T::Sig::WithoutRuntime.sig { params(type: T.untyped, depth: Integer).returns(T::Boolean) }
+    def too_deep?(type, depth)
+      height = @heights.of(type)
+      height.finite? && depth + [height, 1].max > @config.max_depth
+    end
 
     # Recursive elements compile on first use (at generation), so building never recurses forever.
     T::Sig::WithoutRuntime.sig { params(elem: T.untyped, path: PATH, depth: Integer).returns(T.untyped) }
@@ -135,25 +144,53 @@ module Flurry
       thunk
     end
 
+    # "\n  at path: ..." for a non-empty path; top-level errors have none to show.
+    T::Sig::WithoutRuntime.sig { params(path: PATH).returns(String) }
+    def at_path(path) = path.empty? ? "" : "\n  at path: #{path.join(" → ")}"
+
     T::Sig::WithoutRuntime.sig { params(klass: T.untyped, path: PATH).returns(T.noreturn) }
     def no_terminator(klass, path)
+      name = klass.name || klass.inspect
       raise UnsupportedTypeError.new(
-        "recursive type #{klass.name || klass.inspect} has no terminating branch (nil or empty collection)\n  " \
-        "at path: #{path.join(" → ")}", path: path
+        "recursive type #{name} has no terminating branch (nil or empty collection)#{at_path(path)}\n  " \
+        "fix: make a branch T.nilable or a collection, or give #{name} a generator with " \
+        "`Flurry.register(#{name})` or `types: { #{name} => <arbitrary> }`", path: path
       )
+    end
+
+    T::Sig::WithoutRuntime.sig { params(klass: T.untyped, path: PATH).returns(T.untyped) }
+    def abstract_class(klass, path)
+      return unless SorbetAdapter.abstract?(klass)
+
+      raise UnsupportedTypeError.new(
+        "can't generate abstract class #{klass.name || klass.inspect}#{at_path(path)}\n  " \
+        "fix: register a generator with `Flurry.register(#{klass.name || klass.inspect})` or pass `types:`", path: path
+      )
+    end
+
+    # A required edge back to a struct being compiled: it ends only if the struct can, and is built on demand.
+    T::Sig::WithoutRuntime.sig { params(klass: T.untyped, path: PATH, depth: Integer).returns(T.untyped) }
+    def re_entered(klass, path, depth)
+      no_terminator(klass, path) unless @heights.finite?(klass)
+
+      item(klass, path, depth)
     end
 
     T::Sig::WithoutRuntime.sig { params(klass: T.untyped, path: PATH, depth: Integer, escaped: T::Boolean).returns(T.untyped) }
     def struct(klass, path, depth, escaped)
-      props = constructing(klass, path, escaped) { struct_props(klass, path, depth) }
+      return re_entered(klass, path, depth) if !escaped && @in_progress.include?(klass)
+
+      props = constructing(klass, path) { struct_props(klass, path, depth) }
       Pbt.fixed_hash(props).map { |h| klass.new(**Omit.strip(h)) }
     end
 
     # A non-struct class is built from its `initialize` sig (read by SigReader), or `new` when it takes nothing.
     T::Sig::WithoutRuntime.sig { params(klass: T.untyped, path: PATH, depth: Integer, escaped: T::Boolean).returns(T.untyped) }
-    def user_class(klass, path, depth, escaped)
+    def user_class(klass, path, depth, escaped) # rubocop:disable Metrics/AbcSize -- one arm per initialize shape
+      return re_entered(klass, path, depth) if !escaped && @in_progress.include?(klass)
+
       init = klass.instance_method(:initialize)
-      args = constructing(klass, path, escaped) do
+      args = constructing(klass, path) do
         if SorbetAdapter.signature(init)
           SigReader.new(self, path: path, depth: depth + 1, overridable: false).arguments(init, {})
         elsif init.arity.zero?
@@ -168,17 +205,17 @@ module Flurry
     T::Sig::WithoutRuntime.sig { params(klass: T.untyped, path: PATH).returns(T.noreturn) }
     def no_initialize_sig(klass, path)
       raise UnsupportedTypeError.new(
-        "no sig for #{klass}#initialize; register a generator with Flurry.register(#{klass})\n  " \
-        "at path: #{path.join(" → ")}", path: path
+        "no sig for #{klass}#initialize; register a generator with Flurry.register(#{klass})#{at_path(path)}",
+        path: path
       )
     end
 
     # Tracks `klass` as being compiled while the block builds its parts; the outermost one then expands the thunks.
     T::Sig::WithoutRuntime.sig do
-      params(klass: T.untyped, path: PATH, escaped: T::Boolean, blk: T.proc.returns(T.untyped)).returns(T.untyped)
+      params(klass: T.untyped, path: PATH, blk: T.proc.returns(T.untyped)).returns(T.untyped)
     end
-    def constructing(klass, path, escaped, &blk)
-      no_terminator(klass, path) if @in_progress.include?(klass) && !escaped
+    def constructing(klass, path, &blk)
+      no_terminator(klass, path) if @in_progress.include?(klass) && !@heights.finite?(klass)
 
       @in_progress.push(klass)
       begin
@@ -193,15 +230,19 @@ module Flurry
     T::Sig::WithoutRuntime.sig { params(klass: T.untyped, path: PATH, depth: Integer).returns(T.untyped) }
     def struct_props(klass, path, depth)
       SorbetAdapter.props(klass).to_h do |name, info|
+        defaulted = info[:optional] && !info[:default].nil?
+        # A recursing default is omitted once it would nest past max_depth.
+        next [name, Pbt.constant(Omit::SENTINEL)] if defaulted && exhausted?(info[:type], depth + 1)
+
         arb = compile(info[:type], path: [*path, name], depth: depth + 1)
         # Nilable props without a default already shrink to nil via `union`; omitting is only needed for defaults.
-        [name, info[:optional] && !info[:default].nil? ? Omit.arbitrary(arb) : arb]
+        [name, defaulted ? Omit.arbitrary(arb) : arb]
       end
     end
 
     # Nil branch first, index drawn as a shrinkable integer so shrinking prefers nil. Up to four plain branches use
     # an index tuple; wider or recursive unions draw the index first and build only the chosen branch (`bind`).
-    # Past max_depth, recursing branches are dropped; if none remain the union cannot terminate.
+    # Recursing branches that would nest past max_depth are dropped; if none remain, the cheapest branches stay.
     T::Sig::WithoutRuntime.sig { params(branches: T::Array[T.untyped], path: PATH, depth: Integer).returns(T.untyped) }
     def union(branches, path:, depth:)
       ordered = branches.sort_by.with_index { |b, i| [SorbetAdapter.nil_type?(b) ? 0 : 1, i] }
@@ -221,11 +262,22 @@ module Flurry
     end
     def without_recursing(ordered, path, depth)
       lazy = ordered.select { |b| recursive?(b) }
-      return [lazy, ordered] if lazy.empty? || depth < @config.max_depth
+      deep, lazy = lazy.partition { |b| too_deep?(b, depth) }
+      return [lazy, ordered] if deep.empty?
 
-      rest = ordered - lazy
-      no_terminator(@in_progress.last, path) if rest.empty?
-      [[], rest]
+      rest = ordered - deep
+      return [lazy, rest] unless rest.empty?
+
+      cheapest(ordered, path)
+    end
+
+    # Every branch is too deep: the finite ones of least height, which end the recursion.
+    T::Sig::WithoutRuntime.sig { params(branches: T::Array[T.untyped], path: PATH).returns(T::Array[T.untyped]) }
+    def cheapest(branches, path)
+      least = branches.map { |b| @heights.of(b) }.min
+      no_terminator(@in_progress.last, path) unless least&.finite?
+
+      [[], branches.select { |b| @heights.of(b) == least }]
     end
 
     T::Sig::WithoutRuntime.sig { params(thunks: T::Array[T.untyped], lazy: T::Boolean).returns(T.untyped) }

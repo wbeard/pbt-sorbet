@@ -90,6 +90,24 @@ module Flurry
       [*sig.arg_types.map(&:last), *sig.kwarg_types.values, sig.rest_type, sig.keyrest_type].compact
     end
 
+    # Types of the `initialize` params every construction must supply (required positionals and keywords).
+    T::Sig::WithoutRuntime.sig { params(klass: T.untyped).returns(T::Array[T.untyped]) }
+    def self.required_init_types(klass) # rubocop:disable Metrics/AbcSize, Metrics/CyclomaticComplexity -- positional + keyword filters
+      sig = signature(klass.instance_method(:initialize))
+      return [] unless sig
+
+      required = sig.parameters.filter_map { |kind, name| name if kind == :req }
+      positional = sig.arg_types.filter_map { |name, type| type if required.include?(name) }
+      keywords = sig.kwarg_types.filter_map { |name, type| type if sig.req_kwarg_names.include?(name) }
+      positional + keywords
+    end
+
+    # An abstract class (`abstract!`) cannot be instantiated.
+    T::Sig::WithoutRuntime.sig { params(klass: T.untyped).returns(T::Boolean) }
+    def self.abstract?(klass)
+      T::AbstractUtils.abstract_module?(klass)
+    end
+
     T::Sig::WithoutRuntime.sig { params(type: T.untyped, value: T.untyped).returns(T::Boolean) }
     def self.recursively_valid?(type, value)
       type.recursively_valid?(value)

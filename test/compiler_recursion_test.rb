@@ -130,6 +130,109 @@ class CompilerRecursionTest < Minitest::Test # rubocop:disable Metrics/ClassLeng
     assert(values.any? { |v| nesting(v) > 1 })
   end
 
+  # Each recursive cycle has a terminating edge (nilable or collection) even though the way back is required.
+  def test_mutual_recursion_through_required_edges_generates_bounded_values
+    [NestA, NestB, MutOrder, MutItem, T::Array[NestA], T::Array[MutOrder]].each do |type|
+      MAX_DEPTHS.each do |max|
+        Flurry.configure { |c| c.max_depth = max }
+        values = draws(type)
+        assert(values.all? { |v| nesting(v) <= max }, "#{type} max_depth #{max}")
+        assert(values.all? { |v| T::Utils.coerce(type).recursively_valid?(v) }, "#{type} invalid value")
+      end
+      Flurry.configure { |c| c.max_depth = 4 }
+      assert(draws(type).any? { |v| nesting(v) >= 3 }, "#{type} never nests")
+    end
+  end
+
+  MAX_DEPTHS = [2, 3, 4].freeze
+
+  EDGE_WRAPPERS = {
+    plain: ->(k) { k }, nilable: ->(k) { T.nilable(k) }, array: ->(k) { T::Array[k] },
+    union: ->(k) { T.any(Integer, k) }
+  }.freeze
+
+  # 1-3 structs whose props point at each other (or themselves) through required, nilable, array and union edges.
+  def struct_graph
+    edge = Pbt.tuple(Pbt.integer(min: 0, max: 2), Pbt.constant_from(*EDGE_WRAPPERS.keys))
+    Pbt.array(Pbt.array(edge, max: 3), min: 1, max: 3)
+  end
+
+  # Independent oracle: a struct can end iff every required (plain) edge reaches one that can (least fixpoint).
+  def finishing(graph)
+    done = Set.new
+    nil while graph.each_index.any? do |i|
+      next false if done.include?(i) || !graph[i].all? { |t, w| w != :plain || done.include?(t % graph.size) }
+
+      done << i
+    end
+    done
+  end
+
+  def reachable(graph)
+    seen = Set[0]
+    todo = [0]
+    todo.concat(graph[todo.pop].map { |t, _| t % graph.size }.select { seen.add?(_1) }) until todo.empty?
+    seen
+  end
+
+  def build_graph(graph)
+    # sorbet-runtime compares types by name, so anonymous classes (name nil) would all be equal.
+    classes = graph.each_index.map do |i|
+      T.unsafe(Class.new(T::Struct)).tap { |k| k.define_singleton_method(:name) { "Graph#{k.object_id}x#{i}" } }
+    end
+    graph.each_with_index do |edges, i|
+      classes[i].const :leaf, Integer
+      edges.each_with_index do |(t, w), j|
+        classes[i].const :"f#{j}", EDGE_WRAPPERS.fetch(w).call(classes[t % graph.size])
+      end
+    end
+    classes
+  end
+
+  def test_random_struct_graphs_raise_only_without_a_terminator_and_are_otherwise_bounded
+    arb = Pbt.tuple(struct_graph, Pbt.integer(min: 3, max: 5))
+    Pbt.assert(**Testing.run_options) do
+      Pbt.property(arb) do |graph, max|
+        Flurry.configure { |c| c.max_depth = max }
+        Flurry.configure { |c| c.array_max = 2 }
+        root = build_graph(graph).first
+        if reachable(graph).subset?(finishing(graph))
+          check_bounded(root, max + graph.size - 1)
+        else
+          raise "expected UnsupportedTypeError" unless raises_unsupported?(root)
+        end
+      end
+    end
+  end
+
+  # Non-recursive structs attached past max_depth keep their own levels (at most one per other struct).
+  def check_bounded(root, limit)
+    arb = Flurry.from(root)
+    (1..5).each do |seed|
+      v = arb.generate(Random.new(seed))
+      raise "nesting #{nesting(v)} > #{limit}" if nesting(v) > limit
+      raise "invalid #{v.inspect}" unless T::Utils.coerce(root).recursively_valid?(v)
+    end
+  end
+
+  def raises_unsupported?(root)
+    Flurry.from(root)
+    false
+  rescue Flurry::UnsupportedTypeError
+    true
+  end
+
+  def test_required_cycle_through_a_tuple_has_no_terminator
+    error = assert_raises(Flurry::UnsupportedTypeError) { Flurry.from(TupBad) }
+    assert error.message.start_with?("recursive type TupBad has no terminating branch"), error.message
+  end
+
+  def test_no_terminator_error_names_the_fix
+    error = assert_raises(Flurry::UnsupportedTypeError) { Flurry.from(Bad) }
+    assert_includes error.message, "fix: make a branch T.nilable or a collection, or give Bad a generator with " \
+                                   "`Flurry.register(Bad)` or `types: { Bad => <arbitrary> }`"
+  end
+
   def test_untyped_behind_recursion_raises_at_build_with_path
     error = assert_raises(Flurry::UntypedError) { Flurry.from(A2) }
     assert_equal %i[b branch x], error.path

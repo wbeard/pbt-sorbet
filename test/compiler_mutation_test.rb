@@ -183,10 +183,23 @@ class CompilerMutationTest < Minitest::Test # rubocop:disable Metrics/ClassLengt
     assert_equal "T.untyped", assert_raises(Flurry::UntypedError) { compiler.compile(T.untyped) }.label
   end
 
-  def test_union_whose_every_branch_recurses_has_no_terminator
-    error = assert_raises(Flurry::UnsupportedTypeError) { Flurry.from(AllRec) }
-    assert error.message.start_with?("recursive type #{AllRec.name} has no terminating branch"), error.message
-    assert_equal %i[x branch x branch x branch x], error.path
+  # AllRec's hash branch can be empty, so past max_depth the cheapest branch ends the recursion.
+  def test_union_whose_every_branch_recurses_ends_in_its_collection_branch
+    Flurry.configure { |c| c.max_depth = 3 }
+    arb = Flurry.from(AllRec)
+    values = (1..100).map { |seed| arb.generate(Random.new(seed)) }
+    assert(values.all? { |v| nesting_of(v) <= 3 })
+  end
+
+  def nesting_of(value)
+    inner = value.x.is_a?(Hash) ? value.x.values : [value.x]
+    1 + (inner.map { nesting_of(_1) }.max || 0)
+  end
+
+  def test_union_with_no_finite_branch_has_no_terminator
+    error = assert_raises(Flurry::UnsupportedTypeError) { Flurry.from(NoTermA) }
+    assert error.message.start_with?("recursive type NoTermA has no terminating branch"), error.message
+    assert_equal %i[x branch], error.path
   end
 
   def test_unsupported_error_names_the_type_and_path
