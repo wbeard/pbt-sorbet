@@ -46,7 +46,7 @@ class CompilerMutationTest < Minitest::Test # rubocop:disable Metrics/ClassLengt
   end
 
   class ViaShape < T::Struct
-    const :x, { a: Node }
+    const :x, T::Utils.coerce({ a: Node })
   end
 
   class ViaUnion < T::Struct
