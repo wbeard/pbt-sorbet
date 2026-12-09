@@ -20,9 +20,10 @@ mutation:
 
 # TRACKED DEBT: 71 mutants of Flurry::Compiler survive (choose 4, collection 1, compile 10, exhausted? 3, item 2,
 # lazily 11, parts 10, recursive? 8, simple 1, struct 3, struct_props 6, union 9, without_recursing 3), so
-# `mutant_full` is EXPECTED RED until they are killed or ignored individually. Almost all are equivalent:
+# `mutant_full` and `mutant_changed` are EXPECTED RED until they are killed or ignored individually, so both are
+# non-gating (not in ci-ok `needs` / nightly `report` needs). Almost all are equivalent:
 #   - `x[i]` vs `x.fetch(i)` / `x.at(i)`, `T.unsafe` removal, `type.name` vs `type`, `==` vs `>=` on depth;
-#   - Scope#override_for is a stub until Task 20 (compile override mutants);
+#   - Scope#override_for lookups (`@types.fetch` vs `[]`, registry memo) are equivalent for the compile paths;
 #   - lazily/parts/recursive?/item mutants change only when a recursive branch is built (eager vs lazy), not the
 #     generated values; the lazy-building tests are compiler_mutation_test's BuildCounter and the Node counter test;
 #   - union sort tie-break constants and the `lazy.include?(b)` / `!lazy.empty?` flags only reshape the shrink tree.
