@@ -45,9 +45,11 @@ module Flurry
     end
     def struct(klass, path, depth)
       props = SorbetAdapter.props(klass).to_h do |name, info|
-        [name, compile(info[:type], path: [*path, name], depth: depth + 1)]
+        arb = compile(info[:type], path: [*path, name], depth: depth + 1)
+        # Nilable props without a default already shrink to nil via `union`; omitting is only needed for real defaults.
+        [name, info[:optional] && !info[:default].nil? ? Omit.arbitrary(arb) : arb]
       end
-      Pbt.fixed_hash(props).map { |h| klass.new(**h) }
+      Pbt.fixed_hash(props).map { |h| klass.new(**Omit.strip(h)) }
     end
 
     # Nil branch first, index drawn as a shrinkable integer so shrinking prefers nil. Wide unions use one_of.

@@ -7,6 +7,7 @@ require_relative "sorbet-flurry/version"
 require_relative "sorbet-flurry/errors"
 require_relative "sorbet-flurry/config"
 require_relative "sorbet-flurry/sorbet_adapter"
+require_relative "sorbet-flurry/omit"
 require_relative "sorbet-flurry/scope"
 require_relative "sorbet-flurry/compiler"
 

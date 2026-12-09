@@ -11,7 +11,8 @@ module Flurry
     extend T::Sig
 
     LEAVES = T.let(
-      [Integer, String, Float, Symbol, T::Boolean, Fixtures::LineItem, Fixtures::Cart, Fixtures::Color].freeze,
+      [Integer, String, Float, Symbol, T::Boolean, Fixtures::LineItem, Fixtures::Cart, Fixtures::Color,
+       Fixtures::WithDefault, Fixtures::WithNilable, Fixtures::WithPropAndConst, Fixtures::Empty].freeze,
       T::Array[T.untyped]
     )
 
