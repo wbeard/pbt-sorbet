@@ -13,29 +13,35 @@ class PerformanceTest < Minitest::Test
     end
   end.freeze
 
-  # Measured (Ruby 3.3): 100 Cart-array draws ~6 ms mean each; 8-branch union ~0.01 ms.
-  # 50 ms is a loose CI-safe ceiling (brief value), not a target.
-  BUDGET_MS = 50.0
+  # Run via `rake performance` (excluded from `rake test`). Timings include pbt's run-loop overhead.
+  # Median of 5 timed runs of 100 draws after a warm-up run (Ruby 3.3): Cart-array ~5.9 ms/draw -> budget 60 ms
+  # (~10x); 8-branch union ~0.009 ms/draw -> budget 5 ms (floor; ~550x). Guards, not targets.
+  CART_BUDGET_MS = 60.0
+  UNION_BUDGET_MS = 5.0
 
   def setup = Flurry.reset!
   def teardown = Flurry.reset!
 
-  def mean_draw_ms(type, draws: 100)
+  def median_draw_ms(type, draws: 100)
     arb = Flurry.from(type)
-    t0 = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-    Pbt.assert(seed: 1, num_runs: draws) { Pbt.property(arb) { |_| nil } }
-    (Process.clock_gettime(Process::CLOCK_MONOTONIC) - t0) * 1000 / draws
+    time = lambda do
+      t0 = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      Pbt.assert(seed: 1, num_runs: draws) { Pbt.property(arb) { |_| nil } }
+      (Process.clock_gettime(Process::CLOCK_MONOTONIC) - t0) * 1000 / draws
+    end
+    time.call # warm-up
+    Array.new(5) { time.call }.sort[2]
   end
 
   def test_large_cart_generation_under_budget
     Flurry.configure { |c| c.array_max = 50 }
-    ms = mean_draw_ms(T::Array[Cart])
-    assert_operator ms, :<, BUDGET_MS, "mean #{ms.round(2)} ms per draw"
+    ms = median_draw_ms(T::Array[Cart])
+    assert_operator ms, :<, CART_BUDGET_MS, "median #{ms.round(2)} ms per draw"
   end
 
   def test_wide_union_generation_not_exponential
-    ms = mean_draw_ms(T.any(*BRANCHES))
-    assert_operator ms, :<, BUDGET_MS, "mean #{ms.round(2)} ms per draw"
+    ms = median_draw_ms(T.any(*BRANCHES))
+    assert_operator ms, :<, UNION_BUDGET_MS, "median #{ms.round(2)} ms per draw"
   end
 
   def test_shrink_of_large_array_completes_within_10000_steps
