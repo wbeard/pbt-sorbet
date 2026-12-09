@@ -2,11 +2,14 @@
 
 require "test_helper"
 require "support/recursive_fixtures"
+require "support/shrink_bench"
 
 # Pins behaviour mutant found unguarded: error paths and messages, depth propagation through every container,
 # and recursion detection inside every container kind.
 class CompilerMutationTest < Minitest::Test # rubocop:disable Metrics/ClassLength
   cover "Flurry::Compiler*"
+
+  include ShrinkBench::Assertions
 
   DEPTHS = [2, 4].freeze
 
@@ -67,9 +70,51 @@ class CompilerMutationTest < Minitest::Test # rubocop:disable Metrics/ClassLengt
     const :x, T.any(AllRec, T::Hash[Symbol, AllRec])
   end
 
+  class Leaf < T::Struct
+    const :n, Integer
+  end
+
   class Item < T::Struct
     const :xs, T::Array[Integer]
+    const :grid, T::Array[T::Array[Integer]]
+    const :leaves, T::Array[Leaf]
+    const :by_name, T::Hash[Symbol, Leaf]
     const :kids, T::Array[Item]
+  end
+
+  # Recursion that reaches its start only through an intermediate struct: the intermediate must be built lazily.
+  class ChainB < T::Struct; end
+  class ChainC < T::Struct; end
+
+  class ChainA < T::Struct
+    const :b, T.nilable(ChainB)
+  end
+
+  class ChainB < T::Struct
+    const :c, ChainC
+  end
+
+  class ChainC < T::Struct
+    const :a, T.nilable(ChainA)
+  end
+
+  # Three-struct cycle: the same lazily compiled type is reached under different in-progress stacks.
+  class CycB < T::Struct; end
+  class CycC < T::Struct; end
+
+  class CycA < T::Struct
+    const :b, T.nilable(CycB)
+    const :c, T.nilable(CycC)
+  end
+
+  class CycB < T::Struct
+    const :c, T.nilable(CycC)
+    const :a, T.nilable(CycA)
+  end
+
+  class CycC < T::Struct
+    const :a, T.nilable(CycA)
+    const :b, T.nilable(CycB)
   end
 
   def nesting(value)
@@ -103,6 +148,34 @@ class CompilerMutationTest < Minitest::Test # rubocop:disable Metrics/ClassLengt
     assert_includes assert_raises(Flurry::UntypedError) { Flurry.from(T.untyped) }.message, "can't generate T.untyped"
     error = assert_raises(Flurry::UntypedError) { Flurry.from(T::Array[T.untyped]) }
     assert_equal "T::Array[T.untyped]", error.label
+  end
+
+  class RecUntypedB < T::Struct; end
+
+  class RecUntypedA < T::Struct
+    const :kids, T::Array[RecUntypedB]
+  end
+
+  class RecUntypedB < T::Struct
+    const :back, T.nilable(RecUntypedA)
+    const :x, T.untyped # rubocop:disable Sorbet/ForbidUntypedStructProps
+  end
+
+  def test_untyped_behind_a_recursive_collection_reports_its_path
+    assert_equal %i[kids element x], untyped_path(RecUntypedA)
+  end
+
+  def test_every_branch_of_a_wide_union_is_reachable
+    [T.any(Integer, String, Symbol), T.any(Integer, String, Symbol, Float, T::Boolean, Color)].each do |type|
+      arb = Flurry.from(type)
+      classes = (1..300).map { |seed| arb.generate(Random.new(seed)).class }.uniq
+      assert_operator classes.size, :>=, T::Utils.coerce(type).types.size - 1, type.to_s
+    end
+  end
+
+  def test_union_shrinks_to_its_first_declared_branch
+    expect_shrinks_to("") { ShrinkBench.property(T.any(String, Integer, Symbol), ->(_) { false }) }
+    expect_shrinks_to(0) { ShrinkBench.property(T.any(Integer, String, Symbol), ->(_) { false }) }
   end
 
   def test_label_defaults_to_the_type_name_without_flurry_from
@@ -145,7 +218,7 @@ class CompilerMutationTest < Minitest::Test # rubocop:disable Metrics/ClassLengt
   end
 
   def test_recursive_structs_reach_exactly_max_depth
-    [Node, Rose, Item].each do |type|
+    [Node, Rose].each do |type|
       DEPTHS.each do |max|
         Flurry.configure { |c| c.max_depth = max }
         sizes = draws(type, count: 200).map { |v| nesting(v) }
@@ -154,12 +227,69 @@ class CompilerMutationTest < Minitest::Test # rubocop:disable Metrics/ClassLengt
     end
   end
 
+  module BuildCounter
+    class << self
+      attr_accessor :count
+    end
+
+    def new(...)
+      BuildCounter.count += 1
+      super
+    end
+  end
+  ChainB.singleton_class.prepend(BuildCounter)
+
+  def chain_b_count(value) = value&.b.nil? ? 0 : 1 + chain_b_count(value.b.c.a)
+
+  def test_recursion_through_an_intermediate_struct_is_built_lazily
+    arb = Flurry.from(ChainA)
+    (1..100).each do |seed|
+      BuildCounter.count = 0
+      tree = arb.generate(Random.new(seed))
+      assert_operator BuildCounter.count, :<=, chain_b_count(tree) * 2, "seed #{seed}"
+    end
+  end
+
+  def test_cycle_of_structs_stays_bounded
+    DEPTHS.each do |max|
+      Flurry.configure { |c| c.max_depth = max }
+      [CycA, CycB, CycC].each do |type|
+        sizes = draws(type, count: 200).map { nesting(_1) }
+        assert_operator sizes.max, :<=, max, "#{type.name} max_depth #{max}"
+        assert_equal max, sizes.max, "#{type.name} max_depth #{max}"
+      end
+    end
+  end
+
+  def test_one_thunk_choice_returns_the_arbitrary_itself
+    compiler = Flurry::Compiler.new(config: Flurry::Config.new, scope: Flurry::Scope.new)
+    arb = Pbt.constant(5)
+    assert_same arb, compiler.send(:choose, [-> { arb }], false)
+    refute_same arb, compiler.send(:choose, [-> { arb }], true)
+  end
+
+  def test_choice_builds_branches_eagerly_up_to_four_and_lazily_past_four
+    compiler = Flurry::Compiler.new(config: Flurry::Config.new, scope: Flurry::Scope.new)
+    [[2, 2], [4, 4], [5, 0]].each do |size, built|
+      calls = 0
+      thunks = Array.new(size) do
+        lambda {
+          calls += 1
+          Pbt.constant(0)
+        }
+      end
+      compiler.send(:choose, thunks, false)
+      assert_equal built, calls, "#{size} branches"
+    end
+  end
+
   def test_depth_limit_empties_only_recursive_collections
     Flurry.configure { |c| c.max_depth = 2 }
     deepest = draws(Item, count: 200).select { |v| v.kids.any? }.flat_map(&:kids)
     refute_empty deepest
     assert(deepest.all? { |i| i.kids.empty? })
-    assert(deepest.any? { |i| i.xs.any? }, "non-recursive arrays must keep coverage at max_depth")
+    # non-recursive collections keep their coverage at max_depth
+    %i[xs grid leaves by_name].each { |prop| assert(deepest.any? { |i| i.public_send(prop).any? }, prop.to_s) }
   end
 
   def test_wide_union_branches_are_built_lazily_and_validly

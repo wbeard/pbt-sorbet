@@ -83,7 +83,10 @@ class CiWorkflowTest < Minitest::Test
     job = JOBS.fetch("mutant_changed")
     assert_equal "github.event_name == 'pull_request'", job.fetch("if")
     assert_equal 0, job.fetch("steps").first.dig("with", "fetch-depth")
-    assert_includes job.fetch("steps").last.fetch("run"), "mutant run --since origin/${{ github.base_ref }}"
+    last = job.fetch("steps").last
+    assert_equal "${{ github.base_ref }}", last.dig("env", "BASE_REF")
+    assert_includes last.fetch("run"), 'mutant run --since "origin/$BASE_REF"'
+    refute_includes last.fetch("run"), "${{"
   end
 
   def test_ci_ok_needs_include_new_jobs
@@ -115,8 +118,11 @@ class NightlyWorkflowTest < Minitest::Test
     assert_equal "1000", seeds.dig("env", "FLURRY_TEST_RUNS")
 
     up = JOBS.fetch("upstream_head")
-    assert_equal true, up.fetch("continue-on-error")
+    assert_nil up["continue-on-error"] # job-level would hide the failure from `needs.*.result`
     steps = up.fetch("steps")
+    step = steps.find { _1["id"] == "upstream" }
+    assert_equal true, step.fetch("continue-on-error")
+    assert_equal "${{ steps.upstream.outcome }}", up.dig("outputs", "outcome")
     assert_equal "head", steps.find { _1["uses"]&.start_with?("ruby/setup-ruby") }.dig("with", "ruby-version")
     run = steps.filter_map { _1["run"] }.join("\n")
     assert_includes run, 'github: "ohbarye/pbt", branch: "main"'
@@ -126,7 +132,7 @@ class NightlyWorkflowTest < Minitest::Test
 
     report = JOBS.fetch("report")
     assert_equal %w[mutant_full random_seeds upstream_head], report.fetch("needs").sort
-    assert_equal "failure() || needs.upstream_head.result == 'failure'", report.fetch("if")
+    assert_equal "failure() || needs.upstream_head.outputs.outcome == 'failure'", report.fetch("if")
     assert_includes report.fetch("steps").last.fetch("run"), "bin/nightly-report"
   end
 

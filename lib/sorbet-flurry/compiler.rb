@@ -45,8 +45,6 @@ module Flurry
     # True when the type's tree mentions a struct currently being compiled.
     T::Sig::WithoutRuntime.sig { params(type: T.untyped, seen: T::Set[T.untyped]).returns(T::Boolean) }
     def recursive?(type, seen = Set.new)
-      return false if @in_progress.empty?
-
       kind = SorbetAdapter.kind(SorbetAdapter.coerce(type))
       return true if kind[0] == :struct && @in_progress.include?(kind[1])
 

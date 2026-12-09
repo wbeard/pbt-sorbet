@@ -92,7 +92,9 @@ jobs:
         with:
           ruby-version: "3.3"
           bundler-cache: true
-      - run: bundle exec mutant run --since origin/${{ github.base_ref }}
+      - env:
+          BASE_REF: ${{ github.base_ref }}
+        run: bundle exec mutant run --since "origin/$BASE_REF"
   shrink_quality:
     runs-on: ubuntu-latest
     strategy:

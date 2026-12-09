@@ -28,7 +28,16 @@ class NightlyReportTest < Minitest::Test
     assert_includes call, "--label nightly-failure"
     assert_includes call, "random_seeds"
     refute_includes call, "mutant_full"
-    assert_includes call, "FLURRY_TEST_SEED=555-<shard> bundle exec rake properties"
+    assert_includes call, "FLURRY_TEST_SEED=555-<shard> FLURRY_TEST_RUNS=1000 bundle exec rake properties"
+    assert_includes call, "555-0 555-1"
+    assert_includes call, "555-19"
     assert_includes call, "https://github.com/o/r/actions/runs/555"
+  end
+
+  def test_upstream_outcome_failure_is_reported_even_when_job_succeeded
+    _, st, log = run_report("random_seeds" => { "result" => "success" },
+                            "upstream_head" => { "result" => "success", "outputs" => { "outcome" => "failure" } })
+    assert_predicate st, :success?
+    assert_includes log.join("\n"), "failed: upstream_head."
   end
 end
