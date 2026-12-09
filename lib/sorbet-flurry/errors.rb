@@ -28,6 +28,10 @@ module Flurry
     sig { returns(String) }
     attr_reader :label
 
+    # The class to `Flurry.register` when the untyped param sits in a class built from its `initialize` sig.
+    sig { returns(T.untyped) }
+    attr_reader :register
+
     # `param`: the top-level method's parameter (a per-parameter override fixes it); `register`: a class built from
     # its `initialize` sig, where only a registered generator reaches the parameter.
     sig do
@@ -37,6 +41,7 @@ module Flurry
     def initialize(path, label: "T.untyped", param: nil, register: nil)
       @path = path
       @label = label
+      @register = register
       fix = if param
               "pass `#{param}: <arbitrary>` or tighten the sig"
             elsif register

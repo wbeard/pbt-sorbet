@@ -111,7 +111,7 @@ module Flurry
       overrides.fetch(name) { @compiler.compile(type, path: [*@path, name], depth: @depth) }
     rescue UntypedError => e
       raise UntypedError.new(e.path, label: "#{label(method)}(#{name})", param: (name if @overridable),
-                                     register: (method.owner unless @overridable))
+                                     register: (e.register || method.owner unless @overridable))
     end
 
     # Ruby fills optional positionals left to right, so the first omitted one drops every later optional and the

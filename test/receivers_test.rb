@@ -204,6 +204,33 @@ class ReceiversTest < Minitest::Test
     MSG
   end
 
+  class Deep
+    extend T::Sig
+
+    sig { params(inner: Inner).void }
+    def initialize(inner) = @inner = inner
+
+    sig { params(rate: Integer).void }
+    def run(rate); end
+  end
+
+  class Top
+    extend T::Sig
+
+    sig { params(inner: Inner).void }
+    def go(inner); end
+  end
+
+  def test_nested_initialize_hint_names_the_innermost_class
+    e = assert_raises(Flurry::UntypedError) { Flurry.args(Deep.instance_method(:run)) }
+    assert_includes e.message, "fix: register a generator with `Flurry.register(#{Inner})` or tighten the sig"
+  end
+
+  def test_top_level_param_of_user_class_hints_override
+    e = assert_raises(Flurry::UntypedError) { Flurry.args(Top.instance_method(:go)) }
+    assert_includes e.message, "fix: pass `inner: <arbitrary>` or tighten the sig"
+  end
+
   def test_nested_user_class_errors_carry_the_full_path
     e = assert_raises(Flurry::UntypedError) { Flurry.from(Outer) }
     assert_equal %i[inner thing], e.path
