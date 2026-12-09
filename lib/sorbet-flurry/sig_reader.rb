@@ -1,0 +1,106 @@
+# typed: strict
+# frozen_string_literal: true
+
+module Flurry
+  # Method -> arbitrary of Flurry::Args, read from the method's sig.
+  class SigReader
+    extend T::Sig
+
+    POSITIONAL = %i[req opt rest].freeze
+
+    sig { params(compiler: Compiler).void }
+    def initialize(compiler)
+      @compiler = compiler
+    end
+
+    # `overrides` replace a parameter's arbitrary (for `*rest` / `**kwrest`, the whole array / hash).
+    T::Sig::WithoutRuntime.sig { params(method: T.untyped, overrides: T::Hash[Symbol, T.untyped]).returns(T.untyped) }
+    def arbitrary(method, overrides) # rubocop:disable Metrics/AbcSize -- one pass over the sig's parameter kinds
+      sig = SorbetAdapter.signature(method)
+      raise NoSigError, "no sig for #{label(method)}" unless sig
+
+      slots = sig.parameters.select { |kind, _| POSITIONAL.include?(kind) } # rubocop:disable Style/HashSlice -- pairs, not a hash
+      kinds = slots.map(&:first)
+      positional = tuple(slots.map { |kind, name| slot(method, sig, kind, name, overrides) })
+      keywords = Pbt.fixed_hash(keywords_of(method, sig, overrides))
+      kwrest = rest_arbitrary(method, sig, :keyrest, overrides)
+      Pbt.fixed_hash({ positional: positional, keywords: keywords, kwrest: kwrest }).map do |h|
+        build(kinds, h.fetch(:positional), h.fetch(:keywords), h.fetch(:kwrest), sig.kwarg_types.keys)
+      end
+    end
+
+    private
+
+    T::Sig::WithoutRuntime.sig { params(arbs: T::Array[T.untyped]).returns(T.untyped) }
+    def tuple(arbs) = Pbt.tuple(*T.unsafe(arbs))
+
+    T::Sig::WithoutRuntime.sig do
+      params(method: T.untyped, sig: T.untyped, kind: Symbol, name: Symbol, overrides: T::Hash[Symbol, T.untyped])
+        .returns(T.untyped)
+    end
+    def slot(method, sig, kind, name, overrides)
+      return rest_arbitrary(method, sig, :rest, overrides) if kind == :rest
+
+      arb = param_arbitrary(method, name, sig.arg_types.to_h.fetch(name), overrides)
+      kind == :opt ? Omit.arbitrary(arb) : arb
+    end
+
+    T::Sig::WithoutRuntime.sig do
+      params(method: T.untyped, sig: T.untyped, overrides: T::Hash[Symbol, T.untyped])
+        .returns(T::Hash[Symbol, T.untyped])
+    end
+    def keywords_of(method, sig, overrides)
+      sig.kwarg_types.to_h do |name, type|
+        arb = param_arbitrary(method, name, type, overrides)
+        [name, sig.req_kwarg_names.include?(name) ? arb : Omit.arbitrary(arb)]
+      end
+    end
+
+    # `*rest: X` means every element is an X, `**kwrest: X` every value; no `**kwrest` gives an empty hash.
+    T::Sig::WithoutRuntime.sig do
+      params(method: T.untyped, sig: T.untyped, kind: Symbol, overrides: T::Hash[Symbol, T.untyped])
+        .returns(T.untyped)
+    end
+    def rest_arbitrary(method, sig, kind, overrides)
+      name = sig.parameters.find { |k, _| k == kind }&.last
+      return Pbt.constant({}) unless name
+
+      type = kind == :rest ? T::Array[sig.rest_type] : T::Hash[Symbol, sig.keyrest_type]
+      param_arbitrary(method, name, type, overrides)
+    end
+
+    T::Sig::WithoutRuntime.sig do
+      params(method: T.untyped, name: Symbol, type: T.untyped, overrides: T::Hash[Symbol, T.untyped])
+        .returns(T.untyped)
+    end
+    def param_arbitrary(method, name, type, overrides)
+      overrides.fetch(name) { @compiler.compile(type, path: [name]) }
+    rescue UntypedError => e
+      raise UntypedError.new(e.path, label: "#{label(method)}(#{name})", param: name)
+    end
+
+    # Ruby fills optional positionals left to right, so the first omitted one drops every later optional and the
+    # splat (which would otherwise land in the omitted slot).
+    T::Sig::WithoutRuntime.sig do
+      params(kinds: T::Array[Symbol], values: T::Array[T.untyped], keywords: T::Hash[Symbol, T.untyped],
+             kwrest: T::Hash[Symbol, T.untyped], named: T::Array[Symbol]).returns(Args)
+    end
+    def build(kinds, values, keywords, kwrest, named)
+      omitted = T.let(false, T::Boolean)
+      positional = kinds.zip(values).flat_map do |kind, value|
+        omitted ||= Omit::SENTINEL.equal?(value)
+        next [] if omitted
+
+        kind == :rest ? value : [value]
+      end
+      extra = T.unsafe(kwrest).except(*named)
+      Args.new(receiver: nil, positional: positional, keywords: Omit.strip(keywords).merge(extra))
+    end
+
+    T::Sig::WithoutRuntime.sig { params(method: T.untyped).returns(String) }
+    def label(method)
+      owner = method.owner
+      owner.singleton_class? ? "#{owner.attached_object}.#{method.name}" : "#{owner}##{method.name}"
+    end
+  end
+end

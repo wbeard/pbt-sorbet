@@ -54,6 +54,7 @@ Extra CI: `properties_deep` (merge queue, 1000 runs), `mutant_changed` (PRs), `n
 | Change | Also |
 | --- | --- |
 | new type kind | `Flurry::Testing.sorbet_type` coverage and a benchmark case |
+| new sig parameter kind | `Flurry::Testing.signed_method` coverage and `args_match_sig?` |
 | encoding change | before/after `bench:shrink` numbers in the PR |
 | public API change | `api_surface.txt`, CHANGELOG, README |
 | sorbet adapter change | run the version matrix |

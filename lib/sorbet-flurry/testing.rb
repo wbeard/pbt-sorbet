@@ -4,6 +4,7 @@
 require "digest"
 require "sorbet-flurry"
 require_relative "testing/fixtures"
+require_relative "testing/signed_method"
 
 module Flurry
   # Generators for testing Flurry itself. Required explicitly: `require "sorbet-flurry/testing"`.
@@ -52,6 +53,17 @@ module Flurry
       ]
       Pbt.one_of(leaf, *wrappers)
     end
+
+    # Arbitrary of UnboundMethods with a sig over `sorbet_type`s; see SignedMethod.
+    T::Sig::WithoutRuntime.sig { params(defaults: T::Boolean, max_params: Integer).returns(T.untyped) }
+    def self.signed_method(defaults: false, max_params: 4)
+      SignedMethod.arbitrary(sorbet_type(max_depth: 2), defaults: defaults, max_params: max_params)
+    end
+
+    # True when `args` could legally call `meth` per its sig: positional count, keyword names, and each value valid
+    # for its declared type (`recursively_valid?`).
+    T::Sig::WithoutRuntime.sig { params(meth: T.untyped, args: T.untyped).returns(T::Boolean) }
+    def self.args_match_sig?(meth, args) = SignedMethod.args_match?(meth, args)
 
     # A generated type wrapped in T.nilable.
     T::Sig::WithoutRuntime.sig { params(max_depth: Integer).returns(T.untyped) }

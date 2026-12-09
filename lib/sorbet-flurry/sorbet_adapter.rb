@@ -46,6 +46,29 @@ module Flurry
       end
     end
 
+    # A method's sig, forcing a lazy sig block. `parameters` is the original method's (a sig-wrapped method reports
+    # rest/keyrest/block), `rest_type`/`keyrest_type` are per element/value. Nil when the method has no sig.
+    class Signature < T::Struct
+      const :arg_types, T::Array[T.untyped]
+      const :kwarg_types, T::Hash[Symbol, T.untyped]
+      const :req_kwarg_names, T::Array[Symbol]
+      const :rest_type, T.untyped # rubocop:disable Sorbet/ForbidUntypedStructProps -- sorbet-runtime type object
+      const :keyrest_type, T.untyped # rubocop:disable Sorbet/ForbidUntypedStructProps -- sorbet-runtime type object
+      const :block_type, T.untyped # rubocop:disable Sorbet/ForbidUntypedStructProps -- sorbet-runtime type object
+      const :return_type, T.untyped # rubocop:disable Sorbet/ForbidUntypedStructProps -- sorbet-runtime type object
+      const :parameters, T::Array[T.untyped]
+    end
+
+    T::Sig::WithoutRuntime.sig { params(method: T.untyped).returns(T.nilable(Signature)) }
+    def self.signature(method)
+      sig = T::Utils.signature_for_method(method)
+      return nil unless sig
+
+      Signature.new(arg_types: sig.arg_types, kwarg_types: sig.kwarg_types, req_kwarg_names: sig.req_kwarg_names,
+                    rest_type: sig.rest_type, keyrest_type: sig.keyrest_type, block_type: sig.block_type,
+                    return_type: sig.return_type, parameters: sig.parameters)
+    end
+
     T::Sig::WithoutRuntime.sig { params(type: T.untyped, value: T.untyped).returns(T::Boolean) }
     def self.recursively_valid?(type, value)
       type.recursively_valid?(value)

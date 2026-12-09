@@ -10,6 +10,8 @@ require_relative "sorbet-flurry/sorbet_adapter"
 require_relative "sorbet-flurry/omit"
 require_relative "sorbet-flurry/scope"
 require_relative "sorbet-flurry/compiler"
+require_relative "sorbet-flurry/args"
+require_relative "sorbet-flurry/sig_reader"
 
 module Flurry
   extend T::Sig
@@ -37,5 +39,12 @@ module Flurry
     snapshot = @config.dup.freeze
     label = SorbetAdapter.coerce(type).name
     Compiler.new(config: snapshot, scope: Scope.new(types: types), label: label).compile(type)
+  end
+
+  # Arbitrary of Flurry::Args for a method, read from its sig. `overrides` replace a parameter's arbitrary.
+  sig { params(method: T.untyped, overrides: T.untyped).returns(T.untyped) }
+  def self.args(method, **overrides)
+    compiler = Compiler.new(config: @config.dup.freeze, scope: Scope.new)
+    SigReader.new(compiler).arbitrary(method, overrides)
   end
 end

@@ -1,0 +1,54 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class SigReaderPropertyTest < Minitest::Test
+  cover "Flurry::SigReader*"
+
+  Testing = Flurry::Testing
+
+  def with_args(**opts, &)
+    arb = Testing.signed_method(**opts).bind { |m| Pbt.tuple(Pbt.constant(m), Flurry.args(m)) }
+    Pbt.assert(**Testing.run_options) { Pbt.property(arb, &) }
+  end
+
+  def bound(meth) = meth.bind(meth.owner.new)
+
+  def test_call_passes_exactly_positional_and_keywords
+    with_args do |meth, args|
+      expected = [args.positional, args.keywords]
+      raise "bound: #{args.call(bound(meth)).inspect} != #{expected.inspect}" unless args.call(bound(meth)) == expected
+
+      with_receiver = args.with(receiver: meth.owner.new)
+      raise "unbound: #{args.inspect}" unless with_receiver.call(meth) == expected
+    end
+  end
+
+  def test_inspect_contains_each_arg_inspect
+    with_args do |_, args|
+      text = args.inspect
+      args.positional.each { |a| raise "#{text} lacks #{a.inspect}" unless text.include?(a.inspect) }
+      args.keywords.each { |k, v| raise "#{text} lacks #{k}: #{v.inspect}" unless text.include?("#{k}: #{v.inspect}") }
+    end
+  end
+
+  def test_omitted_optional_keywords_use_the_default
+    with_args(defaults: true) do |meth, args|
+      defaults = meth.owner.defaults
+      _, resolved_kw = args.call(bound(meth))
+      meth.owner.optional_keywords.each do |k|
+        want = args.keywords.fetch(k) { defaults.fetch(k) }
+        raise "#{k}: #{resolved_kw[k].inspect} != #{want.inspect}" unless resolved_kw.fetch(k) == want
+      end
+    end
+  end
+
+  def test_both_omitted_and_present_optionals_occur
+    seen = []
+    arb = Testing.signed_method(defaults: true).bind { |m| Pbt.tuple(Pbt.constant(m), Flurry.args(m)) }
+    Pbt.assert(**Testing.run_options, num_runs: 200) do
+      Pbt.property(arb) { |m, a| seen.concat(m.owner.optional_keywords.map { |k| a.keywords.key?(k) }) }
+    end
+    assert_equal Set[false, true], seen.to_set
+  end
+end

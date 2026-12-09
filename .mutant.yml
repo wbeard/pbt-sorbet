@@ -9,6 +9,7 @@ requires:
 matcher:
   subjects:
     - Flurry::Compiler*
+    - Flurry::SigReader*
 mutation:
   timeout: 10.0
   ignore_patterns:
@@ -24,3 +25,4 @@ mutation:
 #     generated values; the lazy-building tests are compiler_mutation_test's BuildCounter and the Node counter test;
 #   - union sort tie-break constants and the `lazy.include?(b)` / `!lazy.empty?` flags only reshape the shrink tree.
 # Not yet pinned: the lazily memo key `[type, depth]` (no stack) and `stack.dup`, union `lazy` flag shrink shape.
+# SigReader: 2 survivors, both equivalent (`T.unsafe(x)` removal in `tuple` and `build`, read only by `srb tc`).
