@@ -30,7 +30,7 @@ module Flurry
     # Arbitrary of Sorbet types Flurry supports. To support a new type kind, add its arbitrary to `wrappers`
     # (composite, built from `inner`) or to LEAVES (no children).
     T::Sig::WithoutRuntime.sig { params(max_depth: Integer).returns(T.untyped) }
-    def self.sorbet_type(max_depth: 3) # rubocop:disable Metrics/AbcSize -- one list of kinds
+    def self.sorbet_type(max_depth: 3) # rubocop:disable Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity -- one list of kinds
       leaf = Pbt.constant_from(*T.unsafe(LEAVES))
       return leaf if max_depth <= 0
 
@@ -39,6 +39,9 @@ module Flurry
         inner.map { |t| T::Array[t] },
         inner.map { |t| T::Hash[Symbol, t] },
         inner.map { |t| T.nilable(t) },
+        inner.map { |t| T::Set[t] },
+        inner.bind { |a| inner.map { |b| [a, b] } },
+        inner.map { |t| { a: t, b: T.nilable(t) } },
         inner.bind { |a| inner.map { |b| T.any(a, b) } }
       ]
       Pbt.one_of(leaf, *wrappers)

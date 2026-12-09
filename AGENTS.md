@@ -14,7 +14,7 @@ bundle exec rake boundary               # boundary + instruction-file tests
 bundle exec rake lint                   # RuboCop
 bundle exec rake typecheck              # srb tc
 bundle exec rake boundary test lint typecheck   # no-ci full local gate (also the default rake task)
-bundle exec rake test:shrink            # shrink benchmark cases a-i x seeds 1-3
+bundle exec rake test:shrink            # shrink benchmark cases a-l x seeds 1-3
 bundle exec rake bench:shrink           # per-case shrink steps and ms; fails if steps > 1.5x bench/shrink_baseline.json
 bundle exec rake bench:shrink:record    # no-ci rewrite the baseline (run only for an intended encoding change)
 bundle exec ruby -Itest -Ilib test/merge_pr_test.rb   # one test file

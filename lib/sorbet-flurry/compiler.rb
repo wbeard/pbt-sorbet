@@ -17,7 +17,7 @@ module Flurry
     T::Sig::WithoutRuntime.sig do
       params(type: T.untyped, path: T::Array[T.any(Symbol, String)], depth: Integer).returns(T.untyped)
     end
-    def compile(type, path: [], depth: 0) # rubocop:disable Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity
+    def compile(type, path: [], depth: 0) # rubocop:disable Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity, Metrics/MethodLength
       type = SorbetAdapter.coerce(type)
       override = @scope.override_for(type)
       return override if override
@@ -30,6 +30,12 @@ module Flurry
       in [:hash, keys, values]
         Pbt.hash(compile(keys, path: [*path, :key], depth: depth),
                  compile(values, path: [*path, :value], depth: depth), max: @config.array_max)
+      in [:set, elem]
+        Pbt.array(compile(elem, path: [*path, :element], depth: depth), max: @config.array_max).map(&:to_set)
+      in [:tuple, types]
+        Pbt.tuple(*T.unsafe(types.each_with_index.map { |t, i| compile(t, path: [*path, i], depth: depth) }))
+      in [:shape, types]
+        Pbt.fixed_hash(types.to_h { |k, t| [k, compile(t, path: [*path, k], depth: depth)] })
       in [:enum, klass] then Pbt.constant_from(*klass.values)
       in [:struct, klass] then struct(klass, path, depth)
       in [:union, branches] then union(branches, path: path, depth: depth)
