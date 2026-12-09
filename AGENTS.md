@@ -33,7 +33,7 @@ BUNDLE_GEMFILE=gemfiles/min.gemfile FLURRY_PBT=min bundle exec rake test   # no-
 
 Notes: `sorbet/config` ignores `/test` (`srb tc` skips tests). Matrix: ruby 3.3/3.4/4.0 x sorbet-runtime
 (`gemfiles/{min,latest}.gemfile`) x pbt (`FLURRY_PBT=min|latest`). Min sorbet-runtime is 0.5.6539 (lowest verified;
-0.5.5175 and 0.4.4253 break on Ruby 3.3 keyword args). pbt min == latest (1.0.0): identical legs for now. Extra CI: `properties_deep` (merge queue, 1000 runs), `mutant_changed` (PRs), `nightly.yml` (20 seed shards, pbt main).
+0.5.5175 and 0.4.4253 break on Ruby 3.3 keyword args). pbt min == latest (1.0.0): identical legs for now. pbt version policy: min is 1.0.0; follow pbt minor releases within two weeks via the nightly `upstream_head` job. Extra CI: `properties_deep` (merge queue, 1000 runs), `mutant_changed` (PRs), `nightly.yml` (20 seed shards, pbt main).
 `bin/check-agents-md` (CI `agents_md`) runs every command above except `# no-ci` ones.
 
 ## Boundaries

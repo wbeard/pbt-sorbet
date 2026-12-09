@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pre-1.0, a bre
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-09
+
 First release (0.1.0): compile Sorbet types into pbt arbitraries.
 
 ### Added
