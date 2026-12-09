@@ -32,6 +32,16 @@ module Flurry
       class Empty < T::Struct
       end
 
+      class Node < T::Struct
+        const :value, Integer
+        const :left, T.nilable(Node)
+        const :right, T.nilable(Node)
+      end
+
+      class Rose < T::Struct
+        const :kids, T::Array[Rose]
+      end
+
       class Color < T::Enum
         enums do
           Red = new("red")

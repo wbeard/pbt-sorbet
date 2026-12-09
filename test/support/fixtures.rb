@@ -9,3 +9,5 @@ WithDefault = Flurry::Testing::Fixtures::WithDefault
 WithNilable = Flurry::Testing::Fixtures::WithNilable
 WithPropAndConst = Flurry::Testing::Fixtures::WithPropAndConst
 Empty = Flurry::Testing::Fixtures::Empty
+Node = Flurry::Testing::Fixtures::Node
+Rose = Flurry::Testing::Fixtures::Rose

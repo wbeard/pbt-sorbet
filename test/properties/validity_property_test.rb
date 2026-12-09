@@ -40,10 +40,6 @@ class ValidityPropertyTest < Minitest::Test
     end
     Pbt.assert(**Testing.run_options) do
       Pbt.property(arb) do |klass|
-        # Wide unions (> 4 branches) use Pbt.one_of, which does not shrink toward its first branch.
-        # Remove in Task 13 (wide nilable unions become nil-first).
-        next if Flurry::SorbetAdapter.kind(klass.props[:slot][:type_object]) in [:union, [_, _, _, _, _, *]]
-
         min = Pbt.check(seed: 1, num_runs: 10) do
           Pbt.property(Flurry.from(klass)) do |_|
             raise "always"
