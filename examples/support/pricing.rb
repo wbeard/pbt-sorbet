@@ -24,13 +24,12 @@ class Pricing
 
   sig { params(tax_rate: Float).void }
   def initialize(tax_rate:)
-    @tax_rate = tax_rate # ponytail: kept for the sig; tax is not part of Quote yet
+    @tax_rate = tax_rate
   end
 
-  # Negative quantities and prices count as zero, so a quote is never negative.
   sig { params(cart: Cart).returns(Quote) }
   def quote(cart)
-    subtotal = cart.items.sum { |i| [i.quantity, 0].max * [i.unit_price_cents, 0].max }
+    subtotal = cart.items.sum { |i| i.quantity * i.unit_price_cents }
     discount = cart.coupon ? subtotal / 10 : 0
     Quote.new(subtotal_cents: subtotal, discount_cents: discount, total_cents: subtotal - discount)
   end

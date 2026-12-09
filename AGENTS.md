@@ -21,7 +21,7 @@ bundle exec rake bench:shrink:record    # no-ci rewrite the baseline (run only f
 bundle exec ruby -Itest -Ilib test/merge_pr_test.rb   # one test file
 FLURRY_TEST_SEED=42 bundle exec rake test   # replay a property failure with its seed
 FLURRY_TEST_SEED=<run_id>-<shard> FLURRY_TEST_RUNS=1000 bundle exec rake properties   # no-ci replay a nightly failure
-(cd examples && BUNDLE_GEMFILE=$PWD/Gemfile bundle install --quiet && BUNDLE_GEMFILE=$PWD/Gemfile bundle exec rspec && BUNDLE_GEMFILE=$PWD/Gemfile bundle exec ruby minitest/pricing_test.rb && BUNDLE_GEMFILE=$PWD/Gemfile bundle exec ruby smoke.rb)   # RSpec + Minitest examples (own Gemfile; CI job examples)
+(cd examples && export BUNDLE_GEMFILE=$PWD/Gemfile && bundle install --quiet && bundle exec rspec && bundle exec ruby minitest/pricing_test.rb && bundle exec ruby smoke.rb)   # RSpec + Minitest examples (own Gemfile; CI job examples)
 bundle exec mutant run --since HEAD~1   # no-ci mutation-test the diff (CI mutant_changed; nightly runs it in full)
 ```
 

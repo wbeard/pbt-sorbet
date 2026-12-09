@@ -6,13 +6,25 @@ require "pbt"
 require_relative "../support/pricing"
 
 class PricingTest < Minitest::Test
+  # The minimal counterexample: a single -1 field, everything else minimal.
+  ONE_NEGATIVE_FIELD = '(quantity=-1 sku="" unit_price_cents=1|quantity=1 sku="" unit_price_cents=-1)'
+
   def quote_method = Pricing.instance_method(:quote)
 
-  def test_never_quotes_a_negative_total
-    Pbt.assert do
-      Pbt.property(Flurry.from(Cart)) do |cart|
-        assert_operator Pricing.new(tax_rate: 0.0).quote(cart).total_cents, :>=, 0
+  # Naive Pricing has a real bug: a negative quantity or price gives a negative total. Flurry finds it and pbt
+  # shrinks to one item with a single -1 field. To state the precondition instead, constrain the generated
+  # Integers with a scoped `types:` override (Task 20).
+  def test_never_quotes_a_negative_total_fails_finding_the_negative_price_bug
+    (1..3).each do |seed|
+      e = assert_raises(Pbt::PropertyFailure) do
+        Pbt.assert(seed: seed) do
+          Pbt.property(Flurry.args(quote_method)) { |args| assert_operator args.call(quote_method).total_cents, :>=, 0 }
+        end
       end
+      assert_match(
+        /counterexample: #<Pricing[^>]*>\.\(<Cart coupon=nil items=\[<LineItem #{ONE_NEGATIVE_FIELD}>\]>\)/o,
+        e.message
+      )
     end
   end
 
@@ -36,18 +48,9 @@ class PricingTest < Minitest::Test
   def test_composes_with_pbt_tuples
     Pbt.assert do
       Pbt.property(Pbt.tuple(Flurry.from(Cart), Pbt.integer(min: 1, max: 20))) do |(cart, n)|
-        assert_operator Pricing.new(tax_rate: 0.0).quote(cart).total_cents * n, :>=, 0
+        assert_equal 1, Array.new(n) { Pricing.new(tax_rate: 0.0).quote(cart).total_cents }.uniq.size
       end
     end
-  end
-
-  def test_reports_a_counterexample_that_starts_with_the_call_form
-    e = assert_raises(Pbt::PropertyFailure) do
-      Pbt.assert(seed: 1) do
-        Pbt.property(Flurry.args(quote_method)) { |args| assert_equal(-1, args.call(quote_method).total_cents) }
-      end
-    end
-    assert_match(/counterexample: #<Pricing.*>\.\(<Cart/, e.message)
   end
 
   def test_refuses_untyped_until_overridden
