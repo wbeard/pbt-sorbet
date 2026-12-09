@@ -6,9 +6,21 @@ module Flurry
 
   # JSON-shaped values: nil, booleans, Integers, finite Floats, Strings, Arrays and String-keyed Hashes.
   # Kind index first (nil at 0) drawn with `bind`, so shrinking reaches nil; containers build lazily per level.
-  sig { params(max_depth: T.nilable(Integer)).returns(T.untyped) }
-  def self.json(max_depth: nil)
-    json_value(@config.dup.freeze, max_depth || @config.max_depth)
+  # `root: :object` always yields a Hash (depth at least 1) and shrinks to `{}`; use it for T::Hash[String, T.untyped].
+  sig { params(max_depth: T.nilable(Integer), root: Symbol).returns(T.untyped) }
+  def self.json(max_depth: nil, root: :any)
+    config = @config.dup.freeze
+    depth = max_depth || config.max_depth
+    case root
+    when :any then json_value(config, depth)
+    when :object then json_object(config, [depth, 1].max)
+    else raise ArgumentError, "root must be :any or :object, got #{root.inspect}"
+    end
+  end
+
+  sig { params(config: Config, depth: Integer).returns(T.untyped) }
+  def self.json_object(config, depth)
+    Pbt.hash(Pbt.string(max: config.string_max), json_value(config, depth - 1), max: config.array_max)
   end
 
   sig { params(config: Config, depth: Integer).returns(T.untyped) }
@@ -27,7 +39,7 @@ module Flurry
   sig { params(config: Config, depth: Integer).returns(T::Array[T.untyped]) }
   def self.json_containers(config, depth)
     [-> { Pbt.array(json_value(config, depth - 1), max: config.array_max) },
-     -> { Pbt.hash(Pbt.string(max: config.string_max), json_value(config, depth - 1), max: config.array_max) }]
+     -> { json_object(config, depth) }]
   end
-  private_class_method :json_value, :json_leaves, :json_containers
+  private_class_method :json_value, :json_leaves, :json_containers, :json_object
 end

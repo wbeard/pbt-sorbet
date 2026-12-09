@@ -49,7 +49,7 @@ class JsonTest < Minitest::Test
 
   def test_json_values_round_trip
     with_limits do |arb, *|
-      Pbt.assert(num_runs: 20, seed: 1) do
+      Pbt.assert(num_runs: 20) do
         Pbt.property(arb) { |v| raise "#{v.inspect} lost in JSON" unless JSON.parse(JSON.generate(v)) == v }
       end
     end
@@ -57,7 +57,7 @@ class JsonTest < Minitest::Test
 
   def test_json_depth_and_keys
     with_limits do |arb, depth, strmax, arrmax|
-      Pbt.assert(num_runs: 20, seed: 1) do
+      Pbt.assert(num_runs: 20) do
         Pbt.property(arb) do |v|
           raise "nesting #{nesting(v)} > #{depth}" if nesting(v) > depth
 
@@ -84,5 +84,30 @@ class JsonTest < Minitest::Test
   def test_json_defaults_to_config_max_depth
     Flurry.configure { |c| c.max_depth = 1 }
     check_all(Flurry.json) { |v| raise "too deep" if nesting(v) > 1 }
+  end
+
+  def test_json_object_root
+    with_limits do |_, depth, strmax, arrmax|
+      Pbt.assert(num_runs: 20) do
+        Pbt.property(Flurry.json(max_depth: depth, root: :object)) do |v|
+          raise "not a Hash: #{v.inspect}" unless v.is_a?(Hash)
+          raise "nesting #{nesting(v)} > #{[depth, 1].max}" if nesting(v) > [depth, 1].max
+          raise "lost in JSON" unless JSON.parse(JSON.generate(v)) == v
+
+          check_bounds(v, strmax, arrmax)
+        end
+      end
+    end
+  end
+
+  def test_json_object_root_shrinks_to_empty_hash
+    [1, 2, 3].each do |seed|
+      arb = Flurry.json(root: :object)
+      assert_equal({}, Pbt.check(seed: seed, num_runs: 20) { Pbt.property(arb) { |_| raise "always" } }.counterexample)
+    end
+  end
+
+  def test_json_unknown_root_raises
+    assert_raises(ArgumentError) { Flurry.json(root: :array) }
   end
 end
