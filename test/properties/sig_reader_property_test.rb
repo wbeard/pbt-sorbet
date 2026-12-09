@@ -69,6 +69,37 @@ class SigReaderPropertyTest < Minitest::Test
     assert_includes seen, :kw
   end
 
+  # sorbet-runtime reads a Hash positional as keywords when the sig has `**keyrest` and optionals are omitted
+  # (seed 105 found `opt p0: {a:, b:}, opt p1, opt p2, **p4` called with only p0), so the generator must not emit it.
+  def hashy?(type)
+    case Flurry::SorbetAdapter.kind(Flurry::SorbetAdapter.coerce(type))
+    in [:hash | :shape, *] then true
+    in [:union, branches] then branches.any? { |b| hashy?(b) }
+    else false
+    end
+  end
+
+  def test_no_keyrest_after_a_hash_typed_positional
+    check = lambda do |opts|
+      Pbt.assert(**opts) do
+        Pbt.property(Testing.signed_method) do |meth|
+          sig = Flurry::SorbetAdapter.signature(meth)
+          bad = sig.keyrest_type && sig.arg_types.any? { |_, type| hashy?(type) }
+          raise "keyrest with Hash positional: #{sig.parameters}" if bad
+        end
+      end
+    end
+    check.call(Testing.run_options)
+    check.call(seed: 105, num_runs: 300)
+  end
+
+  def test_seed_105_regression
+    arb = Testing.signed_method.bind { |m| Pbt.tuple(Pbt.constant(m), Flurry.args(m)) }
+    Pbt.assert(seed: 105, num_runs: 100) do
+      Pbt.property(arb) { |meth, args| args.call(bound(meth)) }
+    end
+  end
+
   def test_both_omitted_and_present_optionals_occur
     seen = []
     arb = Testing.signed_method(defaults: true).bind { |m| Pbt.tuple(Pbt.constant(m), Flurry.args(m)) }

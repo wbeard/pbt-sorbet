@@ -26,13 +26,13 @@ module Flurry
       def self.arbitrary(types, defaults:, max_params:) # rubocop:disable Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity
         param = Pbt.tuple(Pbt.constant_from(*KINDS), types)
         # sorbet-runtime mistakes a trailing Hash positional for keywords when the sig has `**keyrest`, so rest
-        # elements are non-Hash leaves and `**keyrest` is dropped after a Hash-typed last positional.
+        # elements are non-Hash leaves and `**keyrest` is dropped when any positional is Hash-typed.
         rest_arb = Pbt.array(Pbt.constant_from(*T.unsafe(LEAVES)), min: 0, max: 1)
         keyrest_arb = Pbt.array(types, min: 0, max: 1)
         Pbt.tuple(Pbt.array(param, min: 0, max: max_params), rest_arb, keyrest_arb).bind do |drawn, rest, keyrest|
           drawn += rest.map { |t| [:rest, t] } + keyrest.map { |t| [:keyrest, t] }
           sorted = drawn.sort_by { |kind, _| ORDER.index(kind) }
-          sorted = sorted.grep_v(->(param) { param.first == :keyrest }) if hash_last?(sorted)
+          sorted = sorted.grep_v(->(param) { param.first == :keyrest }) if hash_positional?(sorted)
           params = name(sorted)
           values = params.map { |kind, _, type| default_for(kind, type, defaults) }
           tuple = values.empty? ? Pbt.constant([]) : Pbt.tuple(*T.unsafe(values))
@@ -40,12 +40,12 @@ module Flurry
         end
       end
 
+      # Any positional can end up last (later optionals omitted), so one Hash-typed positional is enough.
       T::Sig::WithoutRuntime.sig { params(drawn: T::Array[T.untyped]).returns(T::Boolean) }
-      def self.hash_last?(drawn)
-        last = drawn.reverse.find { |kind, _| POSITIONAL.include?(kind) }
-        !last.nil? && hashy?(last.last)
+      def self.hash_positional?(drawn)
+        drawn.any? { |kind, type| POSITIONAL.include?(kind) && hashy?(type) }
       end
-      private_class_method :hash_last?
+      private_class_method :hash_positional?
 
       T::Sig::WithoutRuntime.sig { params(type: T.untyped).returns(T::Boolean) }
       def self.hashy?(type)
