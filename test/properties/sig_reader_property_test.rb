@@ -43,6 +43,32 @@ class SigReaderPropertyTest < Minitest::Test
     end
   end
 
+  def test_omitted_optional_positionals_use_the_default
+    with_args(defaults: true) do |meth, args|
+      owner = meth.owner
+      req = owner.required_count
+      present = [args.positional.size - req, owner.optional_count].min
+      want = args.positional.first(req + present) + owner.optional_positionals.drop(present) +
+             args.positional.drop(req + owner.optional_count)
+      got, = args.call(bound(meth))
+      raise "positional #{got.inspect} != #{want.inspect} for #{args.inspect}" unless got == want
+    end
+  end
+
+  def test_rest_and_keyrest_are_generated
+    seen = Set.new
+    arb = Testing.signed_method.bind { |m| Pbt.tuple(Pbt.constant(m), Flurry.args(m)) }
+    Pbt.assert(**Testing.run_options, num_runs: 300) do
+      Pbt.property(arb) do |meth, args|
+        sig = Flurry::SorbetAdapter.signature(meth)
+        seen << (sig.rest_type && args.positional.size > meth.owner.required_count + meth.owner.optional_count)
+        seen << (sig.keyrest_type && args.keywords.size > sig.kwarg_types.size ? :kw : nil)
+      end
+    end
+    assert_includes seen, true
+    assert_includes seen, :kw
+  end
+
   def test_both_omitted_and_present_optionals_occur
     seen = []
     arb = Testing.signed_method(defaults: true).bind { |m| Pbt.tuple(Pbt.constant(m), Flurry.args(m)) }

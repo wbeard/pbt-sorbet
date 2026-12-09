@@ -62,7 +62,10 @@ class SigReaderTest < Minitest::Test
       sig { params(a: String).void }
       def lazy(a); end
     end
-    assert_kind_of Pbt::Arbitrary::FixedHashArbitrary.superclass, Flurry.args(klass.instance_method(:lazy))
+    meth = klass.instance_method(:lazy)
+    values = draws(Flurry.args(meth), 20)
+    assert(values.all? { |args| args.positional.size == 1 && args.positional.first.is_a?(String) })
+    assert(values.all? { |args| args.keywords.empty? })
   end
 
   def test_rest_and_kwrest_params_generate_valid_arrays_and_hashes
