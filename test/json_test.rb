@@ -1,0 +1,88 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "json"
+
+class JsonTest < Minitest::Test
+  cover "Flurry.json"
+
+  def teardown = Flurry.reset!
+
+  # Container levels: scalars are 0, [[]] is 2.
+  def nesting(value)
+    case value
+    when Array then 1 + (value.map { nesting(_1) }.max || 0)
+    when Hash then 1 + (value.values.map { nesting(_1) }.max || 0)
+    else 0
+    end
+  end
+
+  def check_all(arb, &blk) = Pbt.assert(**Flurry::Testing.run_options) { Pbt.property(arb, &blk) }
+
+  # Random max_depth, string_max and array_max per run; yields the json arbitrary and the limits.
+  def with_limits
+    limits = Pbt.tuple(Pbt.integer(min: 0, max: 5), Pbt.integer(min: 1, max: 6), Pbt.integer(min: 1, max: 6))
+    check_all(limits) do |depth, strmax, arrmax|
+      Flurry.configure do |c|
+        c.string_max = strmax
+        c.array_max = arrmax
+      end
+      yield Flurry.json(max_depth: depth), depth, strmax, arrmax
+    end
+  end
+
+  def children(value)
+    case value
+    when Array then value
+    when Hash then value.values
+    else []
+    end
+  end
+
+  def check_bounds(value, strmax, arrmax)
+    raise "string > #{strmax}" if value.is_a?(String) && value.size > strmax
+    raise "collection > #{arrmax}" if children(value).size > arrmax
+    raise "non-String key" if value.is_a?(Hash) && !value.keys.all?(String)
+
+    children(value).each { check_bounds(_1, strmax, arrmax) }
+  end
+
+  def test_json_values_round_trip
+    with_limits do |arb, *|
+      Pbt.assert(num_runs: 20, seed: 1) do
+        Pbt.property(arb) { |v| raise "#{v.inspect} lost in JSON" unless JSON.parse(JSON.generate(v)) == v }
+      end
+    end
+  end
+
+  def test_json_depth_and_keys
+    with_limits do |arb, depth, strmax, arrmax|
+      Pbt.assert(num_runs: 20, seed: 1) do
+        Pbt.property(arb) do |v|
+          raise "nesting #{nesting(v)} > #{depth}" if nesting(v) > depth
+
+          check_bounds(v, strmax, arrmax)
+        end
+      end
+    end
+  end
+
+  def test_json_depth_zero_is_scalar
+    check_all(Flurry.json(max_depth: 0)) { |v| raise "container #{v.inspect}" if v.is_a?(Array) || v.is_a?(Hash) }
+  end
+
+  def test_json_shrinks_to_nil
+    [1, 2, 3].each do |seed|
+      assert_nil Pbt.check(seed: seed, num_runs: 20) { Pbt.property(Flurry.json) { |_| raise "always" } }.counterexample
+    end
+  end
+
+  def test_json_terminates_under_default_config
+    check_all(Flurry.json) { |v| raise "too deep" if nesting(v) > Flurry.config.max_depth }
+  end
+
+  def test_json_defaults_to_config_max_depth
+    Flurry.configure { |c| c.max_depth = 1 }
+    check_all(Flurry.json) { |v| raise "too deep" if nesting(v) > 1 }
+  end
+end

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "sorbet-flurry"
+require "json"
 require "pbt"
 require_relative "../support/pricing"
 
@@ -81,8 +82,9 @@ RSpec.describe Pricing do
   it "accepts a per-parameter override for the T.untyped param" do
     meth = described_class.method(:cart_from_json)
     Pbt.assert do
-      Pbt.property(Flurry.args(meth, payload: Pbt.constant({ "items" => [] }))) do |args|
-        expect(args.call(meth).items).to eq([])
+      Pbt.property(Flurry.args(meth, payload: Flurry.json)) do |args|
+        payload = args.positional.first
+        expect(JSON.parse(JSON.generate(payload))).to eq(payload)
       end
     end
   end

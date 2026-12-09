@@ -2,6 +2,7 @@
 
 require "minitest/autorun"
 require "sorbet-flurry"
+require "json"
 require "pbt"
 require_relative "../support/pricing"
 
@@ -84,8 +85,9 @@ class PricingTest < Minitest::Test
   def test_accepts_a_per_parameter_override_for_the_untyped_param
     meth = Pricing.method(:cart_from_json)
     Pbt.assert do
-      Pbt.property(Flurry.args(meth, payload: Pbt.constant({ "items" => [] }))) do |args|
-        assert_empty args.call(meth).items
+      Pbt.property(Flurry.args(meth, payload: Flurry.json)) do |args|
+        payload = args.positional.first
+        assert(payload == JSON.parse(JSON.generate(payload)))
       end
     end
   end

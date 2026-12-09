@@ -13,6 +13,7 @@ require_relative "sorbet-flurry/scope"
 require_relative "sorbet-flurry/compiler"
 require_relative "sorbet-flurry/args"
 require_relative "sorbet-flurry/sig_reader"
+require_relative "sorbet-flurry/json"
 
 module Flurry
   extend T::Sig
