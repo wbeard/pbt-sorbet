@@ -23,7 +23,12 @@ module Flurry
         case node
         when Prism::CallNode
           root = path_name(node.receiver)
-          refs << "#{root}.#{node.name}" if root&.match?(/\APbt\b/)
+          if root&.match?(/\APbt\b/)
+            refs << "#{root}.#{node.name}"
+            # receiver constant is folded into the call ref; walk the rest only
+            (node.compact_child_nodes - [node.receiver]).each { |c| walk(c, refs) }
+            return
+          end
         when Prism::ConstantPathNode, Prism::ConstantReadNode
           refs << path_name(node)
           return # children of a path are already folded into the name

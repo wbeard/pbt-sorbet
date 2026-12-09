@@ -31,9 +31,11 @@ class BoundaryTest < Minitest::Test
 
   def test_detects_violations
     refs = ->(src) { PrismRefs.constant_references(Prism.parse(src)) }
-    assert_includes PrismRefs.pbt_refs(refs.call("Pbt::Sample.new")) - PBT_PUBLIC, "Pbt::Sample"
     assert_includes refs.call("RSpec.describe(1)").grep(/\A(RSpec|Minitest)\b/), "RSpec"
     assert_includes refs.call("T::Types::Simple").grep(/\AT::(Types|Private)/), "T::Types::Simple"
     assert_equal ["Pbt.integer"], PrismRefs.pbt_refs(refs.call("Pbt.integer")) & PBT_PUBLIC
+    assert_equal [], PrismRefs.pbt_refs(refs.call("Pbt.integer.map { _1 }")) - PBT_PUBLIC
+    assert_includes PrismRefs.pbt_refs(refs.call("Pbt::Sample.new")) - PBT_PUBLIC, "Pbt::Sample.new"
+    assert_includes PrismRefs.pbt_refs(refs.call("x = Pbt::Sample")) - PBT_PUBLIC, "Pbt::Sample"
   end
 end
