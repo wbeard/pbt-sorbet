@@ -122,5 +122,7 @@ module Flurry
         under(leaves_of(child), seg.call(i), ->(t) { blk.call(children.dup.tap { |c| c[i] = t }) })
       end
     end
+
+    private_class_method :leaves_of, :under, :many
   end
 end

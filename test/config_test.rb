@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "support/fixtures"
 
 class ConfigTest < Minitest::Test
   def teardown = Flurry.reset!

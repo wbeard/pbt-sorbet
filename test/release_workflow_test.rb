@@ -123,7 +123,8 @@ class ReleaseTagTest < Minitest::Test
       git = "cd #{dir} && git init -q && git -c user.email=a@b -c user.name=a commit -q --allow-empty -m x"
       tag_cmds = tags.map { |t| "git tag v#{t}" }.join(" && ")
       system([git, tag_cmds].reject(&:empty?).join(" && "), exception: true)
-      out, err, st = Open3.capture3(File.join(ROOT, "bin/release-tag"), "#{dir}/version.rb", "#{dir}/x.gemspec", chdir: dir)
+      out, err, st = Open3.capture3(File.join(ROOT, "bin/release-tag"), "#{dir}/version.rb", "#{dir}/x.gemspec",
+                                    chdir: dir)
       [st.success?, out, err]
     end
   end

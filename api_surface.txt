@@ -27,14 +27,11 @@ Flurry::Config#max_depth=(value: T.untyped) -> <VOID>
 Flurry::Config#string_max() -> Integer
 Flurry::Config#string_max=(value: T.untyped) -> <VOID>
 Flurry::Testing.args_match_sig?(meth, args) (testing)
-Flurry::Testing.leaves_of(type) (testing)
-Flurry::Testing.many(children, seg, blk) (testing)
 Flurry::Testing.recursive_struct(max_fields: = ...) (testing)
 Flurry::Testing.run_options(env = ...) (testing)
 Flurry::Testing.signed_method(defaults: = ..., max_params: = ...) (testing)
 Flurry::Testing.sorbet_type(max_depth: = ...) (testing)
 Flurry::Testing.sorbet_type_with_nilable(max_depth: = ...) (testing)
-Flurry::Testing.under(leaves, segment, blk) (testing)
 Flurry::Testing.with_untyped(type_arb) (testing)
 Flurry::UnsupportedTypeError#path() -> T::Array[T.any(String, Symbol)]
 Flurry::UntypedError#label() -> String

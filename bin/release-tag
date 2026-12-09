@@ -9,7 +9,8 @@ version = File.read(ARGV.fetch(0, "lib/sorbet-flurry/version.rb"))[/VERSION = "(
 abort "bad version #{version.inspect}" unless version.match?(/\A[0-9]+\.[0-9]+\.[0-9]+(\.[A-Za-z0-9.]+)?\z/)
 
 gemspec = ARGV.fetch(1, "sorbet-flurry.gemspec")
-abort "#{gemspec}: homepage still has the /ORG/ placeholder; set the real repository URL" if File.exist?(gemspec) && File.read(gemspec).match?(%r{homepage\s*=\s*"[^"]*/ORG/})
+placeholder = File.exist?(gemspec) && File.read(gemspec).match?(%r{homepage\s*=\s*"[^"]*/ORG/})
+abort "#{gemspec}: homepage still has the /ORG/ placeholder; set the real repository URL" if placeholder
 
 tags = `git tag --list 'v*'`.split.map { _1.delete_prefix("v") }.select { Gem::Version.correct?(_1) }
 created = !tags.include?(version)
