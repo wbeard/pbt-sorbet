@@ -23,3 +23,14 @@ end
 class SetNode < T::Struct
   const :kids, T::Set[SetNode]
 end
+
+class B2 < T::Struct; end
+
+class A2 < T::Struct
+  const :b, T.nilable(B2)
+end
+
+class B2 < T::Struct
+  const :a, T.nilable(A2)
+  const :x, T.untyped # rubocop:disable Sorbet/ForbidUntypedStructProps
+end

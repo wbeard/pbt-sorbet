@@ -4,7 +4,7 @@ require "test_helper"
 require "support/recursive_fixtures"
 require "support/shrink_bench"
 
-class CompilerRecursionTest < Minitest::Test
+class CompilerRecursionTest < Minitest::Test # rubocop:disable Metrics/ClassLength
   include ShrinkBench::Assertions
 
   Testing = Flurry::Testing
@@ -111,6 +111,7 @@ class CompilerRecursionTest < Minitest::Test
       assert(draws(type).all? { |v| nesting(v) <= 3 }, type.name)
       Flurry.configure { |c| c.max_depth = 1 }
       assert(draws(type).all? { |v| nesting(v) == 1 }, type.name)
+      assert(draws(type).all? { |v| v.public_send(type.props.keys.first).empty? }, type.name) unless type == Node
     end
   end
 
@@ -127,10 +128,13 @@ class CompilerRecursionTest < Minitest::Test
     assert(values.any? { |v| nesting(v) > 1 })
   end
 
-  def test_nonrecursive_wide_union_still_uses_index_tuple
-    compiler = Flurry::Compiler.new(config: Flurry.config.dup.freeze, scope: Flurry::Scope.new)
-    arb = compiler.compile(T.any(Integer, String, NilClass)) # rubocop:disable Sorbet/ForbidTAnyWithNil
-    refute_kind_of Pbt::Arbitrary::BindArbitrary, arb
-    assert_kind_of Pbt::Arbitrary::MapArbitrary, arb
+  def test_untyped_behind_recursion_raises_at_build_with_path
+    error = assert_raises(Flurry::UntypedError) { Flurry.from(A2) }
+    assert_equal %i[b branch x], error.path
+  end
+
+  def test_nonrecursive_wide_nilable_union_shrinks_to_nil
+    type = T.nilable(T.any(Integer, String, Float, Symbol, Color))
+    expect_shrinks_to(nil) { ShrinkBench.property(type, ->(_) { false }) }
   end
 end

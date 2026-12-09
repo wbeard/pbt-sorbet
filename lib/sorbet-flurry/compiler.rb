@@ -16,6 +16,7 @@ module Flurry
       @label = label
       @in_progress = T.let([], T::Array[T.untyped])
       @memo = T.let({}, T::Hash[T.untyped, T.untyped])
+      @pending = T.let([], T::Array[T.untyped])
     end
 
     # `escaped`: the caller is a lazy thunk, so reaching a struct already being compiled is the recursion itself.
@@ -113,12 +114,13 @@ module Flurry
       Pbt.constant(nil).bind { thunk.call }
     end
 
-    # Thunk compiling `type` later, under the struct stack as it is now; memoized per type, depth and stack.
+    # Thunk compiling `type` on demand under the struct stack as it is now, memoized per type, depth and stack.
+    # Also queued so every thunk is expanded once at build, surfacing untyped/unsupported types from Flurry.from.
     T::Sig::WithoutRuntime.sig { params(type: T.untyped, path: PATH, depth: Integer).returns(T.proc.returns(T.untyped)) }
     def lazily(type, path, depth)
       stack = @in_progress.dup
       key = [type, depth, stack]
-      lambda do
+      thunk = lambda do
         @memo.fetch(key) do
           saved = @in_progress
           @in_progress = stack.dup
@@ -129,6 +131,8 @@ module Flurry
           end
         end
       end
+      @pending << thunk # expanded once when the outermost struct finishes (shallowest error path first)
+      thunk
     end
 
     T::Sig::WithoutRuntime.sig { params(klass: T.untyped, path: PATH).returns(T.noreturn) }
@@ -149,6 +153,7 @@ module Flurry
       ensure
         @in_progress.pop
       end
+      @pending.shift.call while @in_progress.empty? && !@pending.empty?
       Pbt.fixed_hash(props).map { |h| klass.new(**Omit.strip(h)) }
     end
 

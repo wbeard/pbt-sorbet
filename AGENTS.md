@@ -42,7 +42,7 @@ Notes: `sorbet/config` ignores `/test`, so `srb tc` does not check tests. Matrix
 - No `rand`, `Random`, `SecureRandom`, `Time.now` in `lib/`; randomness comes only from pbt.
 - Validity checks use `recursively_valid?`, never `valid?`.
 - Union branches: nil first. Up to four plain branches use an index tuple; wider or recursive unions draw the index with `bind` and build only the chosen branch (`Pbt.one_of` is never used: it does not shrink to nil).
-- The depth limit (`max_depth`, root struct = level 1) drops only recursing union branches (nil) and empties recursive collections; non-recursive nilables keep their coverage (deliberate deviation from the spec's "every union collapses to nil"). Defaults: `string_max = 20`, `array_max = 10`, `max_depth = 4`.
+- The depth limit (`max_depth`, root struct = level 1) drops only recursing union branches (nil) and empties recursive collections; non-recursive nilables keep their coverage. Defaults: `string_max = 20`, `array_max = 10`, `max_depth = 4`.
 - Property tests seed from `FLURRY_TEST_SEED` so failures reproduce.
 
 ## When you change X, also do Y

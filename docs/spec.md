@@ -247,7 +247,7 @@ Each Sorbet type compiles to a pbt arbitrary. Most map directly; unions, sizes a
 
 ### Unions
 
-pbt's `one_of` keeps shrinking inside the branch it picked, so `T.nilable(String)` minimizes to `""` instead of nil. Flurry draws the branch index as a shrinkable integer instead. Past the depth limit it emits the nil branch alone: generating every branch for a recursive type would never terminate.
+pbt's `one_of` keeps shrinking inside the branch it picked, so `T.nilable(String)` minimizes to `""` instead of nil. Flurry draws the branch index as a shrinkable integer instead. Past the depth limit only the branches that recurse into a struct being compiled are dropped (typically leaving nil alone); non-recursive branches stay. Generating every recursing branch would never terminate. Unions wider than four branches, and recursive unions, draw the index with `bind` and build only the chosen branch.
 
 ```ruby
 def union(branches, path:, depth:)
