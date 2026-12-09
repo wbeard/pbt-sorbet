@@ -1,0 +1,18 @@
+#!/bin/sh
+# Release verify: install VERSION from rubygems.org and run smoke.rb against the installed gem (no repo lib, no bundler).
+# Usage: examples/verify.sh VERSION   (env VERIFY_TRIES / VERIFY_SLEEP override the 10 x 30 s index-lag retries)
+set -eu
+version=${1:?usage: verify.sh VERSION}
+tries=${VERIFY_TRIES:-10}
+sleep_s=${VERIFY_SLEEP:-30}
+src=$(cd "$(dirname "$0")" && pwd)
+scratch=$(mktemp -d)
+cp -R "$src/." "$scratch/"
+cd "$scratch"
+n=1
+until gem install sorbet-flurry -v "$version" --no-document; do
+  [ "$n" -lt "$tries" ] || { echo "sorbet-flurry $version not installable after $tries tries" >&2; exit 1; }
+  n=$((n + 1))
+  sleep "$sleep_s"
+done
+ruby smoke.rb

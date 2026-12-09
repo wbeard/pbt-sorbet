@@ -1,0 +1,60 @@
+name: release
+
+on:
+  push:
+    branches: [main]
+    paths: [lib/sorbet-flurry/version.rb]
+
+permissions:
+  contents: read
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
+      created: ${{ steps.tag.outputs.created }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          VERSION=$(sed -n 's/.*VERSION = "\(.*\)"/\1/p' lib/sorbet-flurry/version.rb)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          # Idempotent: a re-run or a version.rb edit that keeps the version finds the tag and skips tag, release and publish.
+          if git ls-remote --exit-code --tags origin "refs/tags/v${VERSION}" > /dev/null; then
+            echo "tag v${VERSION} exists, nothing to do"
+            echo "created=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git tag "v${VERSION}" "$GITHUB_SHA"
+          git push origin "refs/tags/v${VERSION}"
+          gh release create "v${VERSION}" --verify-tag --title "v${VERSION}" --generate-notes
+          echo "created=true" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: tag
+    if: needs.tag.outputs.created == 'true'
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      id-token: write
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with: { bundler-cache: true, ruby-version: ruby }
+      - uses: rubygems/release-gem@2654a0fe0dc39725c07fe84d7fe863a084f2424e # v1.5.0
+
+  verify:
+    needs: [tag, publish]
+    runs-on: ubuntu-latest
+    container: ruby:3.3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - env:
+          VERSION: ${{ needs.tag.outputs.version }}
+        run: examples/verify.sh "$VERSION"
