@@ -9,6 +9,7 @@ Run from the repo root, Ruby via mise (3.3).
 ```sh
 mise install && bundle install          # setup
 bundle exec rake test                   # unit + property tests
+bundle exec rake properties             # property tests (test/properties/*_test.rb; empty set passes)
 bundle exec rake boundary               # boundary + instruction-file tests
 bundle exec rake lint                   # RuboCop
 bundle exec rake typecheck              # srb tc
@@ -17,8 +18,14 @@ bundle exec ruby -Itest -Ilib test/merge_pr_test.rb   # one test file
 FLURRY_TEST_SEED=42 bundle exec rake test   # replay a property failure with its seed
 ```
 
-Notes: `sorbet/config` ignores `/test`, so `srb tc` does not check tests. pbt min == latest (1.0.0), so the two
-CI matrix legs are identical for now. Later tasks add `bench:shrink` and more here.
+```sh
+BUNDLE_GEMFILE=gemfiles/min.gemfile FLURRY_PBT=min bundle exec rake test   # version-matrix leg (min|latest)
+```
+
+Notes: `sorbet/config` ignores `/test`, so `srb tc` does not check tests. Matrix: ruby 3.3/3.4/4.0 x sorbet-runtime
+(`gemfiles/{min,latest}.gemfile`) x pbt (`FLURRY_PBT=min|latest`). Min sorbet-runtime is 0.5.6539 (lowest verified;
+0.5.5175 and 0.4.4253 break on Ruby 3.3 keyword args). pbt min == latest (1.0.0), so those legs are identical for now.
+Later tasks add `bench:shrink` and more here.
 
 ## Boundaries
 

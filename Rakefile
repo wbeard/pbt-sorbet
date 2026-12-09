@@ -13,6 +13,12 @@ Rake::TestTask.new(:boundary) do |t|
   t.test_files = FileList["test/boundary_test.rb"]
 end
 
+desc "Run property tests (test/properties/*_test.rb); an empty set passes"
+task :properties do
+  files = Dir["test/properties/*_test.rb"]
+  ruby "-Itest", "-Ilib", "-e", "ARGV.each { require File.expand_path(_1) }", *files unless files.empty?
+end
+
 desc "Run RuboCop"
 task(:lint) { sh "bundle exec rubocop" }
 
