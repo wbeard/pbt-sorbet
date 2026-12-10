@@ -1,5 +1,8 @@
 # pbt-sorbet
 
+[![Gem Version](https://img.shields.io/gem/v/pbt-sorbet)](https://rubygems.org/gems/pbt-sorbet)
+[![CI](https://github.com/wbeard/pbt-sorbet/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/wbeard/pbt-sorbet/actions/workflows/ci.yml?query=branch%3Amain)
+
 pbt-sorbet compiles Sorbet types into [pbt](https://github.com/ohbarye/pbt) arbitraries. Your property tests stay plain pbt; pbt-sorbet hands them generators built from your `sig`s and `T::Struct`s. It adds no runner, test-framework adapter or reporter.
 
 Every `ruby` block below runs in CI (`bin/check-readme`) against the fixtures in `examples/support/pricing.rb`: `LineItem`, `Cart`, `Quote` and `Pricing`.
