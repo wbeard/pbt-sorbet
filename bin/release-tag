@@ -1,10 +1,10 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# Decide what release.yml's tag job does. Prints GITHUB_OUTPUT lines `version=X` and `created=true|false`
-# (false: the tag exists, so skip). Aborts on an empty/malformed version or one not above every existing v* tag.
+# Decide what release.yml's check job does. Prints GITHUB_OUTPUT lines `version=X` and `publish=true|false`
+# (false: rubygems.org already has it). Aborts on an empty/malformed version or one not above every other tag/release.
 # Also aborts while the gemspec homepage still holds the `/ORG/` placeholder.
-# Usage: bin/release-tag [VERSION_FILE [GEMSPEC]]   (run in a checkout that has the tags)
+# Usage: bin/release-tag [VERSION_FILE [GEMSPEC]]   (needs the tags; network unless RELEASE_TAG_PUBLISHED)
 version = File.read(ARGV.fetch(0, "lib/pbt-sorbet/version.rb"))[/VERSION = "([^"]*)"/, 1].to_s
 abort "bad version #{version.inspect}" unless version.match?(/\A[0-9]+\.[0-9]+\.[0-9]+(\.[A-Za-z0-9.]+)?\z/)
 
@@ -12,10 +12,25 @@ gemspec = ARGV.fetch(1, "pbt-sorbet.gemspec")
 placeholder = File.exist?(gemspec) && File.read(gemspec).match?(%r{homepage\s*=\s*"[^"]*/ORG/})
 abort "#{gemspec}: homepage still has the /ORG/ placeholder; set the real repository URL" if placeholder
 
-tags = `git tag --list 'v*'`.split.map { _1.delete_prefix("v") }.select { Gem::Version.correct?(_1) }
-created = !tags.include?(version)
-if created
-  top = tags.map { Gem::Version.new(_1) }.max
-  abort "version #{version} is not above existing tag v#{top}" if top && Gem::Version.new(version) <= top
+# Published versions come from rubygems.org (RELEASE_TAG_PUBLISHED, comma-separated, overrides it for tests).
+# A tag alone does not mean released: a failed publish must be retryable.
+published =
+  if ENV.key?("RELEASE_TAG_PUBLISHED")
+    ENV["RELEASE_TAG_PUBLISHED"].split(",")
+  else
+    require "net/http"
+    require "json"
+    res = Net::HTTP.get_response(URI("https://rubygems.org/api/v1/versions/pbt-sorbet.json"))
+    # 404: the gem has never been pushed.
+    abort "rubygems.org lookup failed: HTTP #{res.code}" unless %w[200 404].include?(res.code)
+    res.code == "200" ? JSON.parse(res.body).map { _1.fetch("number") } : []
+  end
+
+publish = !published.include?(version)
+if publish
+  tags = `git tag --list 'v*'`.split.map { _1.delete_prefix("v") }
+  known = (tags + published).select { Gem::Version.correct?(_1) && _1 != version }
+  top = known.map { Gem::Version.new(_1) }.max
+  abort "version #{version} is not above existing release #{top}" if top && Gem::Version.new(version) <= top
 end
-puts "version=#{version}", "created=#{created}"
+puts "version=#{version}", "publish=#{publish}"

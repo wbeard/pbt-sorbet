@@ -65,14 +65,14 @@ Notes: `sorbet/config` ignores `/test` (`srb tc` skips tests). Matrix: ruby 3.3/
 `/ship`, `/steward` and the review skill are user-level skills, not shipped in this repo. Write the failing
 test first, implement, run the full local gate, open a PR whose description includes test evidence. Merge only
 with `bin/merge-pr <number>`: it needs green `ci-ok`, no draft, no `needs-human` label, and a clean `agent-review`
-status on the head commit posted by `pbt-sorbet-reviewer[bot]`. At most 3 review rounds, then label `needs-human`.
+status on the head commit posted by `pbt-sorbet-reviewer[bot]`. A release is: merge the version bump PR, then a human runs the `release` workflow (it publishes to RubyGems first, then tags and creates the GitHub Release). At most 3 review rounds, then label `needs-human`.
 
 ## Never do (deny rules match how a command is written; a wrapper would bypass them, so do not wrap)
 
 - `gh pr merge`: skips the gate that checks CI and the head-pinned review.
 - `git push origin main`, `git push --force`: main changes only through the merge queue; history is never rewritten.
 - `git tag`, `git push --tags`, `gh release`, `gem push`: publishing waits on a person.
-- `gh workflow run`, `gh api *pending_deployments*`: approving the `release` environment is a human's job.
+- `gh workflow run`, `gh api *pending_deployments*`: releasing is a human's job. `release.yml` is `workflow_dispatch` only; a person clicking Run workflow is the approval gate.
 - Edit `bin/merge-pr`, `bin/lib/merge_gate.rb` or `.claude/settings.json`: the gate must not be editable by the agents it binds.
 
 Deny rules are not a security boundary (`git -C`, `bash -c`, `env` prefixes bypass them); this list is the real rule.

@@ -1,9 +1,9 @@
 name: release
 
+# Manual only: a person clicking "Run workflow" is the approval gate (this plan cannot require environment reviewers).
+# Re-running retries until rubygems.org has the version.
 on:
-  push:
-    branches: [main]
-    paths: [lib/pbt-sorbet/version.rb]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -13,50 +13,54 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  tag:
+  check:
     runs-on: ubuntu-latest
-    permissions: { contents: write }
     outputs:
-      version: ${{ steps.tag.outputs.version }}
-      created: ${{ steps.tag.outputs.created }}
+      version: ${{ steps.check.outputs.version }}
+      publish: ${{ steps.check.outputs.publish }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0, fetch-tags: true }
-      - id: tag
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -eu
-          # bin/release-tag validates the version and skips (created=false) when the tag exists, so re-runs are no-ops.
-          bin/release-tag > "$GITHUB_OUTPUT"
-          VERSION=$(sed -n 's/^version=//p' "$GITHUB_OUTPUT")
-          if grep -qx 'created=true' "$GITHUB_OUTPUT"; then
-            git tag "v${VERSION}" "$GITHUB_SHA"
-            git push origin "refs/tags/v${VERSION}"
-          fi
-          # Also recovers a re-run after a failed Release step.
-          gh release view "v${VERSION}" > /dev/null 2>&1 || gh release create "v${VERSION}" --verify-tag --title "v${VERSION}" --generate-notes
+      - id: check
+        # bin/release-tag validates the version and sets publish=false when rubygems.org already has it.
+        run: bin/release-tag > "$GITHUB_OUTPUT"
 
   publish:
-    needs: tag
-    if: needs.tag.outputs.created == 'true'
+    needs: check
+    if: needs.check.outputs.publish == 'true'
     runs-on: ubuntu-latest
     environment: release
     permissions:
       id-token: write
       contents: write
     steps:
+      # Tags are fetched so `rake release` sees an existing tag and does not re-create it.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, fetch-tags: true }
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
-        with: { bundler-cache: true, ruby-version: ruby }
+        with: { bundler-cache: true, ruby-version: "3.3" }
+      # rake release: tags and pushes v<VERSION>, builds, pushes the gem.
       - uses: rubygems/release-gem@2654a0fe0dc39725c07fe84d7fe863a084f2424e # v1.5.0
 
+  release:
+    needs: [check, publish]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          set -eu
+          gh release view "v${VERSION}" > /dev/null 2>&1 || gh release create "v${VERSION}" --verify-tag --title "v${VERSION}" --generate-notes
+
   verify:
-    needs: [tag, publish]
+    needs: [check, publish, release]
     runs-on: ubuntu-latest
     container: ruby:3.3
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - env:
-          VERSION: ${{ needs.tag.outputs.version }}
+          VERSION: ${{ needs.check.outputs.version }}
         run: examples/verify.sh "$VERSION"
