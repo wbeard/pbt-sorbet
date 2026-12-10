@@ -44,6 +44,8 @@ jobs:
         with: { ruby-version: "3.3" }
       # OIDC trusted publishing; the tag is created later by the release job, so no `rake release`.
       - uses: rubygems/configure-rubygems-credentials@c6ca7f4bac0e29c9bde8eeae0a0a986b27efa05f # v2.2.0
+        # owner: RubyGems account ID (immutable); required for the first push of a gem via a pending trusted publisher.
+        with: { owner: "247655" }
       - env:
           # Betas build as <VERSION>.beta.<N> without a committed bump; for main this equals VERSION.
           PBT_SORBET_GEM_VERSION: ${{ needs.check.outputs.version }}

@@ -20,3 +20,5 @@ Run from any other branch the same workflow publishes a prerelease `X.Y.Z.beta.<
    Touch nothing else (not `api_surface.txt`: every API change already updated it in its own PR).
 5. Run `bundle exec rake boundary test lint typecheck`, then open a PR titled `Release vX.Y.Z` whose body states the proposed bump,
    the reason, the PRs included and the `--diff` output. Stop there; the normal checks and `bin/merge-pr` handle the rest.
+
+The publish step passes `owner: "247655"` (the RubyGems account ID) to `configure-rubygems-credentials`: RubyGems rejects the first push of a gem via a pending trusted publisher without it.

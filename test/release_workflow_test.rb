@@ -54,6 +54,12 @@ class ReleaseWorkflowTest < Minitest::Test # rubocop:disable Metrics/ClassLength
     refute_includes run, "rake release"
   end
 
+  def test_credentials_step_declares_gem_owner_and_is_sha_pinned
+    step = steps("publish").find { _1["uses"].to_s.start_with?("rubygems/configure-rubygems-credentials@") }
+    assert_match(/@[0-9a-f]{40}\z/, step.fetch("uses"))
+    assert_equal "247655", step.fetch("with").fetch("owner")
+  end
+
   def test_github_release_created_only_after_publish_and_tags_the_run_commit
     rel = JOBS.fetch("release")
     assert_equal %w[check publish], rel.fetch("needs")
