@@ -53,6 +53,10 @@ module Flurry
       parts(kind, seen).any? { |t| recursive?(t, seen) }
     end
 
+    # A recursive element past max_depth: a collection empties, a defaulted prop or optional param is omitted.
+    T::Sig::WithoutRuntime.sig { params(elem: T.untyped, depth: Integer).returns(T::Boolean) }
+    def exhausted?(elem, depth) = recursive?(elem) && too_deep?(elem, depth)
+
     private
 
     T::Sig::WithoutRuntime.sig { params(kind: T::Array[T.untyped], path: PATH, depth: Integer).returns(T.untyped) }
@@ -71,9 +75,9 @@ module Flurry
       params(keys: T.untyped, values: T.untyped, path: PATH, depth: Integer).returns(T.untyped)
     end
     def dictionary(keys, values, path, depth)
-      return Pbt.constant({}) if exhausted?(values, depth)
+      return Pbt.constant({}) if exhausted?(values, depth) || exhausted?(keys, depth)
 
-      Pbt.hash(compile(keys, path: [*path, :keys], depth: depth), item(values, [*path, :values], depth),
+      Pbt.hash(item(keys, [*path, :keys], depth), item(values, [*path, :values], depth),
                max: @config.array_max)
     end
 
@@ -101,10 +105,6 @@ module Flurry
       else []
       end
     end
-
-    # A recursive collection element past max_depth: the collection collapses to empty.
-    T::Sig::WithoutRuntime.sig { params(elem: T.untyped, depth: Integer).returns(T::Boolean) }
-    def exhausted?(elem, depth) = recursive?(elem) && too_deep?(elem, depth)
 
     # Expanding `type` at `depth` would nest past max_depth (its required props count). An unfinished type is never
     # too deep here: it must be compiled so its missing terminator is reported.

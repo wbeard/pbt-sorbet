@@ -102,6 +102,15 @@ module Flurry
       positional + keywords
     end
 
+    # A class the compiler can construct: concrete, and `initialize` has a sig or takes nothing.
+    T::Sig::WithoutRuntime.sig { params(klass: T.untyped).returns(T::Boolean) }
+    def self.buildable?(klass)
+      return false if abstract?(klass)
+
+      init = klass.instance_method(:initialize)
+      !signature(init).nil? || init.arity.zero?
+    end
+
     # An abstract class (`abstract!`) cannot be instantiated.
     T::Sig::WithoutRuntime.sig { params(klass: T.untyped).returns(T::Boolean) }
     def self.abstract?(klass)

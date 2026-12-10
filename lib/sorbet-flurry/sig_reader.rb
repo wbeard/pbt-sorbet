@@ -91,8 +91,10 @@ module Flurry
     def slot(method, sig, kind, name, overrides)
       return rest_arbitrary(method, sig, :rest, overrides) if kind == :rest
 
-      arb = param_arbitrary(method, name, sig.arg_types.to_h.fetch(name), overrides)
-      kind == :opt ? Omit.arbitrary(arb) : arb
+      type = sig.arg_types.to_h.fetch(name)
+      return optional(method, name, type, overrides) if kind == :opt
+
+      param_arbitrary(method, name, type, overrides)
     end
 
     T::Sig::WithoutRuntime.sig do
@@ -101,9 +103,19 @@ module Flurry
     end
     def keywords_of(method, sig, overrides)
       sig.kwarg_types.to_h do |name, type|
-        arb = param_arbitrary(method, name, type, overrides)
-        [name, sig.req_kwarg_names.include?(name) ? arb : Omit.arbitrary(arb)]
+        required = sig.req_kwarg_names.include?(name)
+        [name, required ? param_arbitrary(method, name, type, overrides) : optional(method, name, type, overrides)]
       end
+    end
+
+    # An optional param whose type would recurse past max_depth is omitted, so the recursion ends.
+    T::Sig::WithoutRuntime.sig do
+      params(method: T.untyped, name: Symbol, type: T.untyped, overrides: T::Hash[Symbol, T.untyped]).returns(T.untyped)
+    end
+    def optional(method, name, type, overrides)
+      return Pbt.constant(Omit::SENTINEL) if !overrides.key?(name) && @compiler.exhausted?(type, @depth)
+
+      Omit.arbitrary(param_arbitrary(method, name, type, overrides))
     end
 
     # `*rest: X` means every element is an X, `**kwrest: X` every value; no `**kwrest` gives an empty hash.

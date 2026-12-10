@@ -19,7 +19,8 @@ module Flurry
     )
 
     SELF_WRAPPERS = T.let(
-      [->(k) { T.nilable(k) }, ->(k) { T::Array[k] }, ->(k) { T::Set[k] }, ->(k) { T::Hash[Symbol, k] }].freeze,
+      [->(k) { T.nilable(k) }, ->(k) { T::Array[k] }, ->(k) { T::Set[k] }, ->(k) { T::Hash[Symbol, k] },
+       ->(k) { T::Hash[k, Integer] }].freeze,
       T::Array[T.untyped]
     )
 
@@ -72,13 +73,29 @@ module Flurry
     end
 
     # Throwaway T::Struct classes with a leaf prop plus up to `max_fields` props that refer back to the class:
-    # T.nilable(Self), T::Array[Self], T::Set[Self] or T::Hash[Symbol, Self].
+    # T.nilable(Self), T::Array[Self], T::Set[Self] T::Hash[Symbol, Self] or T::Hash[Self, Integer].
     T::Sig::WithoutRuntime.sig { params(max_fields: Integer).returns(T.untyped) }
     def self.recursive_struct(max_fields: 3)
       Pbt.array(Pbt.integer(min: 0, max: SELF_WRAPPERS.size - 1), min: 0, max: max_fields).map do |picks|
         klass = T.unsafe(Class.new(T::Struct))
         klass.const :leaf, Integer
         picks.each_with_index { |w, i| klass.const :"f#{i}", SELF_WRAPPERS.fetch(w).call(klass) }
+        klass
+      end
+    end
+
+    # Throwaway plain classes whose `initialize` (sigged) takes 1..`max_fields` optional params of their own type,
+    # keyword or positional; each is stored in an ivar of the same name.
+    T::Sig::WithoutRuntime.sig { params(max_fields: Integer).returns(T.untyped) }
+    def self.recursive_class(max_fields: 3) # rubocop:disable Metrics/AbcSize -- one class_eval template
+      Pbt.tuple(Pbt.boolean, Pbt.integer(min: 1, max: max_fields)).map do |keyword, count|
+        names = Array.new(count) { :"f#{_1}" }
+        klass = T.unsafe(Class.new)
+        klass.extend(T::Sig)
+        types = names.to_h { |n| [n, klass] }
+        T.unsafe(klass).sig { T.unsafe(self).params(**types).void }
+        klass.class_eval("def initialize(#{names.map { "#{_1}#{keyword ? ": nil" : " = nil"}" }.join(", ")}) = " \
+                         "(#{names.map { "@#{_1} = #{_1}" }.join("; ")}; nil)", __FILE__, __LINE__ - 1)
         klass
       end
     end

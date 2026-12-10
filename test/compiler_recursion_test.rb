@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "timeout"
 require "support/recursive_fixtures"
 require "support/shrink_bench"
 
@@ -31,7 +32,7 @@ class CompilerRecursionTest < Minitest::Test # rubocop:disable Metrics/ClassLeng
     case value
     when T::Struct then 1 + value.class.props.keys.map { |k| nesting(value.public_send(k)) }.max
     when Array, Set then value.map { nesting(_1) }.max || 0
-    when Hash then value.values.map { nesting(_1) }.max || 0
+    when Hash then (value.keys + value.values).map { nesting(_1) }.max || 0
     else 0
     end
   end
@@ -49,7 +50,7 @@ class CompilerRecursionTest < Minitest::Test # rubocop:disable Metrics/ClassLeng
       config.max_depth = max_depth
       config.array_max = 2
       compiler = Flurry::Compiler.new(config: config, scope: Flurry::Scope.new)
-      Pbt.tuple(Pbt.constant(max_depth), compiler.compile(klass))
+      Pbt.tuple(Pbt.constant(max_depth), Timeout.timeout(5) { compiler.compile(klass) })
     end
     Pbt.assert(**Testing.run_options) do
       Pbt.property(arb) do |max_depth, value|

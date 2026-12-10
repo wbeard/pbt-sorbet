@@ -37,7 +37,7 @@ module Flurry
       %i[struct class].include?(kind[0]) ? kind[1] : coerced
     end
 
-    # [how children combine, child types]: :level (1 + tallest), :max, :min.
+    # [how children combine, child types]: :level (1 + tallest), :max, :min, :never (cannot be built: infinity).
     T::Sig::WithoutRuntime.sig { params(node: T.untyped).returns(T::Array[T.untyped]) }
     def shape(node)
       coerced = SorbetAdapter.coerce(node)
@@ -45,12 +45,17 @@ module Flurry
 
       case SorbetAdapter.kind(coerced)
       in [:struct, klass] then [:level, required_props(klass)]
-      in [:class, klass] then [:level, SorbetAdapter.required_init_types(klass)]
+      in [:class, klass] then class_shape(klass)
       in [:tuple, types] then [:max, types]
       in [:shape, types] then [:max, types.values]
       in [:union, branches] then [:min, branches]
       else [:max, []]
       end
+    end
+
+    T::Sig::WithoutRuntime.sig { params(klass: T.untyped).returns(T::Array[T.untyped]) }
+    def class_shape(klass)
+      SorbetAdapter.buildable?(klass) ? [:level, SorbetAdapter.required_init_types(klass)] : [:never, []]
     end
 
     # Props with a default or nilable can be omitted, so they never force recursion.
@@ -86,6 +91,7 @@ module Flurry
       case mode
       when :level then 1.0 + (values.max || 0.0)
       when :min then values.min || 0.0
+      when :never then INFINITY
       else values.max || 0.0
       end
     end

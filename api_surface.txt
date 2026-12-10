@@ -27,6 +27,7 @@ Flurry::Config#max_depth=(value: T.untyped) -> <VOID>
 Flurry::Config#string_max() -> Integer
 Flurry::Config#string_max=(value: T.untyped) -> <VOID>
 Flurry::Testing.args_match_sig?(meth, args) (testing)
+Flurry::Testing.recursive_class(max_fields: = ...) (testing)
 Flurry::Testing.recursive_struct(max_fields: = ...) (testing)
 Flurry::Testing.run_options(env = ...) (testing)
 Flurry::Testing.signed_method(defaults: = ..., max_params: = ...) (testing)
