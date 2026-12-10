@@ -31,4 +31,39 @@ class ConfigTest < Minitest::Test
     Flurry.configure { |c| c.string_max = 50 }
     Pbt.assert(seed: 1, num_runs: 50) { Pbt.property(arb) { |s| raise "too long" if s.size > 5 } }
   end
+
+  def test_configure_accepts_exactly_positive_integers
+    anything = Pbt.one_of(Pbt.integer(min: -3, max: 5), Pbt.float, Pbt.ascii_string, Pbt.constant(nil), Pbt.boolean,
+                          Pbt.array(Pbt.integer, max: 2))
+    Pbt.assert(**Flurry::Testing.run_options) do
+      Pbt.property(anything) do |v|
+        { :string_max= => 1, :array_max= => 1, :max_depth= => 0 }.each do |setter, min|
+          ok = v.is_a?(Integer) && v >= min
+          begin
+            Flurry::Config.new.public_send(setter, v)
+            raise "#{setter} accepted #{v.inspect}" unless ok
+          rescue ArgumentError
+            raise "#{setter} rejected #{v.inspect}" if ok
+          end
+        end
+      end
+    end
+  end
+
+  def test_string_max_rejects_zero_negative_and_non_integer
+    [0, -1, 2.0, "3", nil].each { |v| assert_raises(ArgumentError) { Flurry::Config.new.string_max = v } }
+  end
+
+  def test_max_depth_zero_makes_recursive_nilables_nil
+    Flurry.configure { |c| c.max_depth = 0 }
+    Pbt.assert(**Flurry::Testing.run_options) do
+      Pbt.property(Flurry.from(Node)) { |n| raise "not nil" if n.left || n.right }
+    end
+  end
+
+  def test_configuration_changes_do_not_mutate_arbitraries_already_built
+    arrays = Flurry.from(T::Array[Integer])
+    Flurry.configure { |c| c.array_max = 50 }
+    Pbt.assert(**Flurry::Testing.run_options) { Pbt.property(arrays) { |a| raise "grew" if a.size > 10 } }
+  end
 end

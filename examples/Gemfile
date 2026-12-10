@@ -1,0 +1,8 @@
+# frozen_string_literal: true
+
+# Separate from the gem's Gemfile: RSpec and Minitest are example-only, never gem dependencies.
+source "https://rubygems.org"
+
+gem "minitest"
+gem "rspec"
+gem "sorbet-flurry", path: ".."

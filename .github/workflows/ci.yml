@@ -128,6 +128,52 @@ jobs:
           ruby-version: "3.3"
           bundler-cache: true
       - run: bin/check-agents-md
+  api_surface:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+      - run: bundle exec bin/api-surface --check
+      # Release PRs (version.rb changed): a removal needs a big enough bump. Other PRs only need --check.
+      - if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git diff --quiet "origin/$BASE_REF" -- lib/sorbet-flurry/version.rb && exit 0
+          git show "origin/$BASE_REF:api_surface.txt" > "$RUNNER_TEMP/old_surface.txt"
+          old=$(git show "origin/$BASE_REF:lib/sorbet-flurry/version.rb" | grep -o '[0-9][0-9.]*[0-9]')
+          new=$(grep -o '[0-9][0-9.]*[0-9]' lib/sorbet-flurry/version.rb)
+          bump=$(ruby -e 'o, n = ARGV.map { _1.split(".").map(&:to_i) }; puts o[0] != n[0] ? "major" : o[1] != n[1] ? "minor" : "patch"' "$old" "$new")
+          bundle exec bin/api-surface --diff "$RUNNER_TEMP/old_surface.txt" api_surface.txt --bump "$bump"
+  examples:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby: ["3.3", "3.4", "4.0"]
+    env:
+      BUNDLE_GEMFILE: ${{ github.workspace }}/examples/Gemfile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: ${{ matrix.ruby }}
+          bundler-cache: true
+      - run: cd examples && bundle exec rspec && bundle exec ruby minitest/pricing_test.rb && bundle exec ruby smoke.rb
+  readme:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+      - run: bundle exec bin/check-readme
   package:
     runs-on: ubuntu-latest
     steps:
@@ -142,7 +188,7 @@ jobs:
 
   ci-ok:
     if: always()
-    needs: [lint, typecheck, boundary, unit, properties, package, shrink_quality, performance, agents_md, properties_deep, mutant_changed]
+    needs: [lint, typecheck, boundary, unit, properties, package, shrink_quality, performance, agents_md, api_surface, examples, readme, properties_deep, mutant_changed]
     runs-on: ubuntu-latest
     steps:
       - env:

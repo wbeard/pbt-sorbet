@@ -16,11 +16,14 @@ bundle exec rake typecheck              # srb tc
 bundle exec rake boundary test lint typecheck   # no-ci full local gate (also the default rake task)
 bundle exec rake test:shrink            # shrink benchmark cases a-m x seeds 1-3
 bundle exec rake performance           # timing guards (test/performance_test.rb; excluded from rake test, one CI leg)
+bundle exec bin/check-readme            # run README.md's ruby blocks, one process per section (CI job readme)
+bundle exec bin/api-surface --check     # api_surface.txt vs lib/ (CI api_surface); `--write` regenerates
 bundle exec rake bench:shrink           # per-case shrink steps and ms; fails if steps > 1.5x bench/shrink_baseline.json
 bundle exec rake bench:shrink:record    # no-ci rewrite the baseline (run only for an intended encoding change)
 bundle exec ruby -Itest -Ilib test/merge_pr_test.rb   # one test file
 FLURRY_TEST_SEED=42 bundle exec rake test   # replay a property failure with its seed
 FLURRY_TEST_SEED=<run_id>-<shard> FLURRY_TEST_RUNS=1000 bundle exec rake properties   # no-ci replay a nightly failure
+(cd examples && export BUNDLE_GEMFILE=$PWD/Gemfile && bundle install --quiet && bundle exec rspec && bundle exec ruby minitest/pricing_test.rb && bundle exec ruby smoke.rb)   # RSpec + Minitest examples (own Gemfile; CI job examples)
 bundle exec mutant run --since HEAD~1   # no-ci mutation-test the diff (CI mutant_changed; nightly runs it in full)
 ```
 
@@ -28,11 +31,10 @@ bundle exec mutant run --since HEAD~1   # no-ci mutation-test the diff (CI mutan
 BUNDLE_GEMFILE=gemfiles/min.gemfile FLURRY_PBT=min bundle exec rake test   # no-ci version-matrix leg (min|latest)
 ```
 
-Notes: `sorbet/config` ignores `/test`, so `srb tc` does not check tests. Matrix: ruby 3.3/3.4/4.0 x sorbet-runtime
+Notes: `sorbet/config` ignores `/test` (`srb tc` skips tests). Matrix: ruby 3.3/3.4/4.0 x sorbet-runtime
 (`gemfiles/{min,latest}.gemfile`) x pbt (`FLURRY_PBT=min|latest`). Min sorbet-runtime is 0.5.6539 (lowest verified;
-0.5.5175 and 0.4.4253 break on Ruby 3.3 keyword args). pbt min == latest (1.0.0), so those legs are identical for now.
-Extra CI: `properties_deep` (merge queue, 1000 runs), `mutant_changed` (PRs), `nightly.yml` (20 seed shards, pbt main).
-`bin/check-agents-md` (CI job `agents_md`) runs every command above except those tagged `# no-ci`.
+0.5.5175 and 0.4.4253 break on Ruby 3.3 keyword args). pbt min == latest (1.0.0): identical legs for now. pbt version policy: min is 1.0.0; follow pbt minor releases within two weeks via the nightly `upstream_head` job. Extra CI: `properties_deep` (merge queue, 1000 runs), `mutant_changed` (PRs), `nightly.yml` (20 seed shards, pbt main).
+`bin/check-agents-md` (CI `agents_md`) runs every command above except `# no-ci` ones.
 
 ## Boundaries
 
@@ -54,6 +56,7 @@ Extra CI: `properties_deep` (merge queue, 1000 runs), `mutant_changed` (PRs), `n
 | Change | Also |
 | --- | --- |
 | new type kind | `Flurry::Testing.sorbet_type` coverage and a benchmark case |
+| new sig parameter kind | `Flurry::Testing.signed_method` coverage and `args_match_sig?` |
 | encoding change | before/after `bench:shrink` numbers in the PR |
 | public API change | `api_surface.txt`, CHANGELOG, README |
 | sorbet adapter change | run the version matrix |

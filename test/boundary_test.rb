@@ -19,6 +19,12 @@ class BoundaryTest < Minitest::Test
     end
   end
 
+  def test_lib_never_requires_a_test_framework
+    Dir[File.join(ROOT, "lib/**/*.rb")].each do |file|
+      refute_match(/^\s*require(_relative)?\s+["'](rspec|minitest)/, File.read(file), "#{file} requires a framework")
+    end
+  end
+
   def test_instruction_files_exist
     %w[AGENTS.md CLAUDE.md REVIEW.md].each { |f| assert File.exist?(File.join(ROOT, f)), "#{f} missing" }
     assert_equal "@AGENTS.md", File.read(File.join(ROOT, "CLAUDE.md")).strip

@@ -36,6 +36,7 @@ module Flurry
       in [:array | :hash | :set | :tuple | :shape, *] then collection(kind, path, depth)
       in [:enum, klass] then Pbt.constant_from(*klass.values)
       in [:struct, klass] then struct(klass, path, depth, escaped)
+      in [:class, klass] then user_class(klass, path, depth, escaped)
       in [:union, branches] then union(branches, path: path, depth: depth)
       in [:untyped] then raise UntypedError.new(path, label: @label || type.name)
       else raise UnsupportedTypeError.new("can't compile #{type.name}", path: path)
@@ -46,7 +47,7 @@ module Flurry
     T::Sig::WithoutRuntime.sig { params(type: T.untyped, seen: T::Set[T.untyped]).returns(T::Boolean) }
     def recursive?(type, seen = Set.new)
       kind = SorbetAdapter.kind(SorbetAdapter.coerce(type))
-      return true if kind[0] == :struct && @in_progress.include?(kind[1])
+      return true if %i[struct class].include?(kind[0]) && @in_progress.include?(kind[1])
 
       parts(kind, seen).any? { |t| recursive?(t, seen) }
     end
@@ -90,6 +91,7 @@ module Flurry
     def parts(kind, seen) # rubocop:disable Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity -- flat dispatch
       case kind
       in [:struct, klass] then seen.add?(klass) ? SorbetAdapter.props(klass).values.map { |i| i[:type] } : []
+      in [:class, klass] then seen.add?(klass) ? SorbetAdapter.init_types(klass) : []
       in [:array | :set, elem] then [elem]
       in [:hash, keys, values] then [keys, values]
       in [:tuple, types] then types
@@ -143,16 +145,49 @@ module Flurry
 
     T::Sig::WithoutRuntime.sig { params(klass: T.untyped, path: PATH, depth: Integer, escaped: T::Boolean).returns(T.untyped) }
     def struct(klass, path, depth, escaped)
+      props = constructing(klass, path, escaped) { struct_props(klass, path, depth) }
+      Pbt.fixed_hash(props).map { |h| klass.new(**Omit.strip(h)) }
+    end
+
+    # A non-struct class is built from its `initialize` sig (read by SigReader), or `new` when it takes nothing.
+    T::Sig::WithoutRuntime.sig { params(klass: T.untyped, path: PATH, depth: Integer, escaped: T::Boolean).returns(T.untyped) }
+    def user_class(klass, path, depth, escaped)
+      init = klass.instance_method(:initialize)
+      args = constructing(klass, path, escaped) do
+        if SorbetAdapter.signature(init)
+          SigReader.new(self, path: path, depth: depth + 1, overridable: false).arguments(init, {})
+        elsif init.arity.zero?
+          Pbt.constant(Args.new(receiver: nil, positional: [], keywords: {}))
+        else
+          no_initialize_sig(klass, path)
+        end
+      end
+      args.map { |a| klass.new(*a.positional, **a.keywords) }
+    end
+
+    T::Sig::WithoutRuntime.sig { params(klass: T.untyped, path: PATH).returns(T.noreturn) }
+    def no_initialize_sig(klass, path)
+      raise UnsupportedTypeError.new(
+        "no sig for #{klass}#initialize; register a generator with Flurry.register(#{klass})\n  " \
+        "at path: #{path.join(" → ")}", path: path
+      )
+    end
+
+    # Tracks `klass` as being compiled while the block builds its parts; the outermost one then expands the thunks.
+    T::Sig::WithoutRuntime.sig do
+      params(klass: T.untyped, path: PATH, escaped: T::Boolean, blk: T.proc.returns(T.untyped)).returns(T.untyped)
+    end
+    def constructing(klass, path, escaped, &blk)
       no_terminator(klass, path) if @in_progress.include?(klass) && !escaped
 
       @in_progress.push(klass)
       begin
-        props = struct_props(klass, path, depth)
+        built = blk.call # rubocop:disable Performance/RedundantBlockCall -- the sig names the block
       ensure
         @in_progress.pop
       end
       @pending.shift.call while @in_progress.empty? && !@pending.empty?
-      Pbt.fixed_hash(props).map { |h| klass.new(**Omit.strip(h)) }
+      built
     end
 
     T::Sig::WithoutRuntime.sig { params(klass: T.untyped, path: PATH, depth: Integer).returns(T.untyped) }

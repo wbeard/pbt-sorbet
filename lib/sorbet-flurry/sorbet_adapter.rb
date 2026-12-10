@@ -6,6 +6,9 @@ module Flurry
   module SorbetAdapter
     extend T::Sig
 
+    # Classes not built through `initialize` (primitives; Object has nothing to generate); others go through it.
+    PRIMITIVES = T.let([Integer, String, Float, Symbol, NilClass, TrueClass, FalseClass, Object, BasicObject].freeze, T::Array[T.untyped])
+
     T::Sig::WithoutRuntime.sig { params(type: T.untyped).returns(T.untyped) }
     def self.coerce(type)
       T::Utils.coerce(type)
@@ -46,9 +49,46 @@ module Flurry
       end
     end
 
+    # A method's sig, forcing a lazy sig block. `parameters` is the original method's (a sig-wrapped method reports
+    # rest/keyrest/block), `rest_type`/`keyrest_type` are per element/value. Nil when the method has no sig.
+    class Signature < T::Struct
+      const :arg_types, T::Array[T.untyped]
+      const :kwarg_types, T::Hash[Symbol, T.untyped]
+      const :req_kwarg_names, T::Array[Symbol]
+      const :rest_type, T.untyped # rubocop:disable Sorbet/ForbidUntypedStructProps -- sorbet-runtime type object
+      const :keyrest_type, T.untyped # rubocop:disable Sorbet/ForbidUntypedStructProps -- sorbet-runtime type object
+      const :block_type, T.untyped # rubocop:disable Sorbet/ForbidUntypedStructProps -- sorbet-runtime type object
+      const :return_type, T.untyped # rubocop:disable Sorbet/ForbidUntypedStructProps -- sorbet-runtime type object
+      const :parameters, T::Array[T.untyped]
+    end
+
+    T::Sig::WithoutRuntime.sig { params(method: T.untyped).returns(T.nilable(Signature)) }
+    def self.signature(method)
+      sig = T::Utils.signature_for_method(method)
+      return nil unless sig
+
+      Signature.new(arg_types: sig.arg_types, kwarg_types: sig.kwarg_types, req_kwarg_names: sig.req_kwarg_names,
+                    rest_type: sig.rest_type, keyrest_type: sig.keyrest_type, block_type: sig.block_type,
+                    return_type: sig.return_type, parameters: sig.parameters)
+    end
+
+    # Types mentioned by a class's `initialize` sig (none without a sig).
+    T::Sig::WithoutRuntime.sig { params(klass: T.untyped).returns(T::Array[T.untyped]) }
+    def self.init_types(klass)
+      sig = signature(klass.instance_method(:initialize))
+      return [] unless sig
+
+      [*sig.arg_types.map(&:last), *sig.kwarg_types.values, sig.rest_type, sig.keyrest_type].compact
+    end
+
     T::Sig::WithoutRuntime.sig { params(type: T.untyped, value: T.untyped).returns(T::Boolean) }
     def self.recursively_valid?(type, value)
       type.recursively_valid?(value)
+    end
+
+    T::Sig::WithoutRuntime.sig { params(type: T.untyped).returns(T::Boolean) }
+    def self.void?(type)
+      type.is_a?(T::Private::Types::Void)
     end
 
     T::Sig::WithoutRuntime.sig { params(type: T.untyped).returns(T::Array[T.untyped]) }
@@ -65,6 +105,7 @@ module Flurry
       klass = type.raw_type
       if klass < T::Enum then [:enum, klass]
       elsif klass < T::Struct then [:struct, klass]
+      elsif klass.is_a?(Class) && !PRIMITIVES.include?(klass) then [:class, klass]
       else [:simple, klass]
       end
     end
