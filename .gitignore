@@ -6,3 +6,4 @@
 *.gem
 gemfiles/*.lock
 .mutant/
+examples/Gemfile.lock
