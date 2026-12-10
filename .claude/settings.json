@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": ["Bash(bin/merge-pr *)"],
+    "deny": [
+      "Bash(gh pr merge*)",
+      "Bash(git push origin main*)", "Bash(git push * main*)",
+      "Bash(git tag*)", "Bash(git push --tags*)", "Bash(git push * v*)",
+      "Bash(gh release*)", "Bash(gem push*)", "Bash(gh workflow run*)",
+      "Bash(gh api *pending_deployments*)",
+      "Bash(git push --force*)",
+      "Edit(bin/merge-pr)", "Edit(.claude/settings.json)", "Edit(bin/lib/merge_gate.rb)"
+    ]
+  }
+}

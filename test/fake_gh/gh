@@ -1,0 +1,11 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Stub gh for merge_pr_test: canned JSON from env, args logged to FAKE_GH_LOG.
+File.open(ENV.fetch("FAKE_GH_LOG"), "a") { _1.puts ARGV.join(" ") }
+if ARGV[0, 2] == %w[pr view] then puts ENV.fetch("FAKE_GH_PR")
+elsif ARGV[0, 2] == %w[pr merge] then exit 0
+elsif ARGV[0] == "api" # statuses exist only at the PR's head sha; any other path gets none
+  puts(ARGV[1] == "repos/{owner}/{repo}/commits/abc1234def/statuses" ? ENV.fetch("FAKE_GH_STATUSES") : "[]")
+else exit 1
+end
