@@ -49,7 +49,8 @@ jobs:
           PBT_SORBET_GEM_VERSION: ${{ needs.check.outputs.version }}
         run: |
           set -eu
-          gem build pbt-sorbet.gemspec
+          # Plain gem build, no bundler: an overridden version would not match Gemfile.lock (frozen) and abort.
+          env -u BUNDLE_GEMFILE -u RUBYOPT gem build pbt-sorbet.gemspec
           gem push "pbt-sorbet-${PBT_SORBET_GEM_VERSION}.gem"
 
   release:
