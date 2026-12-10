@@ -1,0 +1,58 @@
+PATH
+  remote: ..
+  specs:
+    sorbet-flurry (0.1.0)
+      pbt (>= 1.0, < 2)
+      sorbet-runtime (>= 0.5.9767)
+
+GEM
+  remote: https://rubygems.org/
+  specs:
+    diff-lcs (1.6.2)
+    drb (2.3.0)
+    minitest (6.1.0)
+      drb (~> 2.0)
+      prism (>= 1.5, < 3)
+    pbt (1.0.0)
+    prism (2.2.0)
+    prism (2.2.0-aarch64-linux-gnu)
+    prism (2.2.0-aarch64-linux-musl)
+    prism (2.2.0-arm-linux-gnu)
+    prism (2.2.0-arm-linux-musl)
+    prism (2.2.0-arm64-darwin)
+    prism (2.2.0-x86_64-darwin)
+    prism (2.2.0-x86_64-linux-gnu)
+    prism (2.2.0-x86_64-linux-musl)
+    rspec (3.13.2)
+      rspec-core (~> 3.13.0)
+      rspec-expectations (~> 3.13.0)
+      rspec-mocks (~> 3.13.0)
+    rspec-core (3.13.7)
+      rspec-support (~> 3.13.0)
+    rspec-expectations (3.13.6)
+      diff-lcs (>= 1.2.0, < 2.0)
+      rspec-support (~> 3.13.0)
+    rspec-mocks (3.13.9)
+      diff-lcs (>= 1.2.0, < 2.0)
+      rspec-support (~> 3.13.0)
+    rspec-support (3.13.8)
+    sorbet-runtime (0.6.13746)
+
+PLATFORMS
+  aarch64-linux-gnu
+  aarch64-linux-musl
+  arm-linux-gnu
+  arm-linux-musl
+  arm64-darwin
+  ruby
+  x86_64-darwin
+  x86_64-linux-gnu
+  x86_64-linux-musl
+
+DEPENDENCIES
+  minitest
+  rspec
+  sorbet-flurry!
+
+BUNDLED WITH
+   2.5.22

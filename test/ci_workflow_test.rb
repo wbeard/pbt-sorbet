@@ -57,6 +57,21 @@ class CiWorkflowTest < Minitest::Test
     assert_equal "${{ matrix.pbt }}", env.fetch("FLURRY_PBT")
   end
 
+  def test_typecheck_job_verifies_committed_rbis
+    runs = JOBS.fetch("typecheck").fetch("steps").filter_map { |s| s["run"] }
+    verify = runs.index { |r| r.start_with?("bundle exec tapioca gem --verify") }
+    refute_nil verify
+    assert_operator verify, :<, runs.index("bundle exec rake typecheck")
+  end
+
+  def test_root_lockfile_committed_and_matrix_lockfiles_float
+    root = File.expand_path("..", __dir__)
+    ignored = File.read(File.join(root, ".gitignore")).lines.map(&:strip)
+    refute_includes ignored, "Gemfile.lock"
+    assert_includes ignored, "gemfiles/*.lock"
+    assert File.exist?(File.join(root, "Gemfile.lock"))
+  end
+
   def test_gemfiles_exist_for_each_sorbet_runtime_axis
     %w[min latest].each { |v| assert File.exist?(File.expand_path("../gemfiles/#{v}.gemfile", __dir__)) }
   end

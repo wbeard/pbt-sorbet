@@ -25,9 +25,6 @@ FLURRY_TEST_SEED=42 bundle exec rake test   # replay a property failure with its
 FLURRY_TEST_SEED=<run_id>-<shard> FLURRY_TEST_RUNS=1000 bundle exec rake properties   # no-ci replay a nightly failure
 (cd examples && export BUNDLE_GEMFILE=$PWD/Gemfile && bundle install --quiet && bundle exec rspec && bundle exec ruby minitest/pricing_test.rb && bundle exec ruby smoke.rb)   # RSpec + Minitest examples (own Gemfile; CI job examples)
 bundle exec mutant run --since HEAD~1   # no-ci mutation-test the diff (CI mutant_changed; nightly runs it in full)
-```
-
-```sh
 BUNDLE_GEMFILE=gemfiles/min.gemfile FLURRY_PBT=min bundle exec rake test   # no-ci version-matrix leg (min|latest)
 ```
 
@@ -60,6 +57,7 @@ Notes: `sorbet/config` ignores `/test` (`srb tc` skips tests). Matrix: ruby 3.3/
 | encoding change | before/after `bench:shrink` numbers in the PR |
 | public API change | `api_surface.txt`, CHANGELOG, README |
 | sorbet adapter change | run the version matrix |
+| Gemfile.lock change (incl. Dependabot PRs) | `bundle exec tapioca gem` and commit `sorbet/rbi/gems`; CI's `tapioca gem --verify` enforces it |
 | new command | add it here and make sure it runs |
 
 ## Workflow
