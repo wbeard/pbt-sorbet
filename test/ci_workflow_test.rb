@@ -7,6 +7,7 @@ class CiWorkflowTest < Minitest::Test
   WF = YAML.safe_load_file(File.expand_path("../.github/workflows/ci.yml", __dir__), aliases: true)
   JOBS = WF.fetch("jobs")
   CI_OK = JOBS.fetch("ci-ok")
+  SKIP_BASE_REF = %w[api_surface properties_deep].freeze
 
   def test_ci_ok_needs_cover_every_gating_job
     assert_equal (JOBS.keys - ["ci-ok"]).sort, CI_OK.fetch("needs").sort
@@ -37,7 +38,7 @@ class CiWorkflowTest < Minitest::Test
     step = JOBS.fetch("api_surface").fetch("steps").find { _1.dig("env", "BASE_REF") }
     assert_equal "github.event_name == 'pull_request'", step.fetch("if")
     JOBS.each do |name, job|
-      next if %w[api_surface properties_deep].include?(name)
+      next if SKIP_BASE_REF.include?(name)
 
       refute_includes job.to_yaml, "base_ref", name
     end
