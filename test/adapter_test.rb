@@ -3,6 +3,7 @@
 require "test_helper"
 
 class AdapterTest < Minitest::Test
+  cover "PbtSorbet::SorbetAdapter*"
   A = PbtSorbet::SorbetAdapter
 
   class Point < T::Struct

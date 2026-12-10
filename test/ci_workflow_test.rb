@@ -3,14 +3,14 @@
 require "test_helper"
 require "yaml"
 
-class CiWorkflowTest < Minitest::Test
+class CiWorkflowTest < Minitest::Test # rubocop:disable Metrics/ClassLength
   WF = YAML.safe_load_file(File.expand_path("../.github/workflows/ci.yml", __dir__), aliases: true)
   JOBS = WF.fetch("jobs")
   CI_OK = JOBS.fetch("ci-ok")
-  SKIP_BASE_REF = %w[api_surface properties_deep].freeze
+  SKIP_BASE_REF = %w[api_surface properties_deep mutant_changed].freeze
 
   def test_ci_ok_needs_cover_every_gating_job
-    assert_equal (JOBS.keys - ["ci-ok"]).sort, CI_OK.fetch("needs").sort
+    assert_equal (JOBS.keys - %w[ci-ok mutant_changed]).sort, CI_OK.fetch("needs").sort
   end
 
   def test_ci_ok_runs_always
@@ -112,8 +112,16 @@ class CiWorkflowTest < Minitest::Test
     assert_includes job.fetch("steps").last.fetch("run"), "rake properties"
   end
 
-  def test_no_ci_job_runs_mutant
-    refute_includes WF.to_yaml, "mutant"
+  def test_mutant_changed_is_pr_only_non_gating_and_lib_guarded
+    job = JOBS.fetch("mutant_changed")
+    assert_equal "github.event_name == 'pull_request'", job.fetch("if")
+    assert_equal [true, 20], job.values_at("continue-on-error", "timeout-minutes")
+    refute_includes CI_OK.fetch("needs"), "mutant_changed"
+    assert_equal 0, job.fetch("steps").first.dig("with", "fetch-depth")
+    runs = job.fetch("steps").filter_map { _1["run"] }.join("\n")
+    assert_includes runs, 'git diff --quiet "origin/$BASE_REF" -- lib/'
+    assert_includes runs, 'bundle exec mutant run --since "origin/$BASE_REF"'
+    assert_equal "${{ github.base_ref }}", job.fetch("steps").find { _1["run"] }.dig("env", "BASE_REF")
   end
 
   def test_ci_ok_needs_include_new_jobs

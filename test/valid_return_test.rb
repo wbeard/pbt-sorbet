@@ -6,7 +6,9 @@ require "test_helper"
 require_relative "support/sig_fixtures"
 
 class ValidReturnTest < Minitest::Test
-  cover "PbtSorbet*"
+  cover "PbtSorbet::Compiler*"
+  cover "PbtSorbet::SigReader*"
+  cover "PbtSorbet.valid_return?"
 
   Testing = PbtSorbet::Testing
 

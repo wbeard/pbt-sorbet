@@ -4,6 +4,7 @@ require "test_helper"
 require "support/fixtures"
 
 class ConfigTest < Minitest::Test
+  cover "PbtSorbet::Config*"
   def teardown = PbtSorbet.reset!
 
   def test_defaults
@@ -48,6 +49,13 @@ class ConfigTest < Minitest::Test
           end
         end
       end
+    end
+  end
+
+  def test_rejection_messages_name_the_setting_and_minimum
+    { string_max: 1, array_max: 1, max_depth: 0 }.each do |name, min|
+      e = assert_raises(ArgumentError) { PbtSorbet::Config.new.public_send(:"#{name}=", min - 1) }
+      assert_equal "#{name} must be an Integer >= #{min}, got #{(min - 1).inspect}", e.message
     end
   end
 
