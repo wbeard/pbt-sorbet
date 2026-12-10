@@ -27,6 +27,20 @@ class CiWorkflowTest < Minitest::Test
     on = WF.fetch("on") { WF.fetch(true) }
     assert_includes on.keys, "pull_request"
     assert_includes on.keys, "merge_group"
+    assert_equal({ "branches" => ["main"] }, on.fetch("push"))
+  end
+
+  def test_push_to_main_is_safe
+    # cancel only superseded PR runs; main/merge_group runs always finish
+    assert_equal "${{ github.event_name == 'pull_request' }}", WF.dig("concurrency", "cancel-in-progress")
+    # PR-base comparison step must stay pull_request-only (no base_ref on push)
+    step = JOBS.fetch("api_surface").fetch("steps").find { _1.dig("env", "BASE_REF") }
+    assert_equal "github.event_name == 'pull_request'", step.fetch("if")
+    JOBS.each do |name, job|
+      next if %w[api_surface properties_deep].include?(name)
+
+      refute_includes job.to_yaml, "base_ref", name
+    end
   end
 
   def test_permissions_read_only
