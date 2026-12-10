@@ -8,15 +8,8 @@ class CiWorkflowTest < Minitest::Test
   JOBS = WF.fetch("jobs")
   CI_OK = JOBS.fetch("ci-ok")
 
-  # Jobs that run but never gate a merge: mutation testing is red until its surviving mutants are cleared.
-  NON_GATING = %w[mutant_changed].freeze
-
   def test_ci_ok_needs_cover_every_gating_job
-    assert_equal (JOBS.keys - ["ci-ok"] - NON_GATING).sort, CI_OK.fetch("needs").sort
-  end
-
-  def test_non_gating_jobs_exist_and_cannot_turn_checks_red
-    NON_GATING.each { |name| assert_equal true, JOBS.fetch(name)["continue-on-error"], name }
+    assert_equal (JOBS.keys - ["ci-ok"]).sort, CI_OK.fetch("needs").sort
   end
 
   def test_ci_ok_runs_always
@@ -104,19 +97,12 @@ class CiWorkflowTest < Minitest::Test
     assert_includes job.fetch("steps").last.fetch("run"), "rake properties"
   end
 
-  def test_ci_has_mutant_changed_only_on_pull_request
-    job = JOBS.fetch("mutant_changed")
-    assert_equal "github.event_name == 'pull_request'", job.fetch("if")
-    assert_equal 0, job.fetch("steps").first.dig("with", "fetch-depth")
-    last = job.fetch("steps").last
-    assert_equal "${{ github.base_ref }}", last.dig("env", "BASE_REF")
-    assert_includes last.fetch("run"), 'mutant run --since "origin/$BASE_REF"'
-    refute_includes last.fetch("run"), "${{"
+  def test_no_ci_job_runs_mutant
+    refute_includes WF.to_yaml, "mutant"
   end
 
   def test_ci_ok_needs_include_new_jobs
     assert_includes CI_OK.fetch("needs"), "properties_deep"
-    refute_includes CI_OK.fetch("needs"), "mutant_changed"
   end
 
   def test_mutant_config_is_opensource
@@ -152,12 +138,12 @@ class NightlyWorkflowTest < Minitest::Test
     run = steps.filter_map { _1["run"] }.join("\n")
     assert_includes run, 'github: "ohbarye/pbt", branch: "main"'
 
-    assert JOBS.key?("mutant_full")
-    assert_includes JOBS.fetch("mutant_full").fetch("steps").last.fetch("run"), "mutant run"
+    mutant = JOBS.fetch("mutant_full")
+    assert_includes mutant.fetch("steps").last.fetch("run"), "mutant run"
 
     report = JOBS.fetch("report")
     assert_equal %w[random_seeds upstream_head], report.fetch("needs").sort # mutant_full is non-gating
-    assert_equal true, JOBS.fetch("mutant_full")["continue-on-error"]
+    assert_equal [true, 60], mutant.values_at("continue-on-error", "timeout-minutes")
     assert_equal "failure() || needs.upstream_head.outputs.outcome == 'failure'", report.fetch("if")
     assert_includes report.fetch("steps").last.fetch("run"), "bin/nightly-report"
   end

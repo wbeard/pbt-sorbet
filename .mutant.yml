@@ -20,8 +20,8 @@ mutation:
 
 # TRACKED DEBT: 71 mutants of PbtSorbet::Compiler survive (choose 4, collection 1, compile 10, exhausted? 3, item 2,
 # lazily 11, parts 10, recursive? 8, simple 1, struct 3, struct_props 6, union 9, without_recursing 3), so
-# `mutant_full` and `mutant_changed` are EXPECTED RED until they are killed or ignored individually, so both are
-# non-gating (not in ci-ok `needs` / nightly `report` needs). Almost all are equivalent:
+# `mutant_full` (nightly only, 60 min cap) is EXPECTED RED until they are killed or ignored individually, so it is
+# non-gating (not in nightly `report` needs). Almost all are equivalent:
 #   - `x[i]` vs `x.fetch(i)` / `x.at(i)`, `T.unsafe` removal, `type.name` vs `type`, `==` vs `>=` on depth;
 #   - Scope#override_for lookups (`@types.fetch` vs `[]`, registry memo) are equivalent for the compile paths;
 #   - lazily/parts/recursive?/item mutants change only when a recursive branch is built (eager vs lazy), not the

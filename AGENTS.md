@@ -24,13 +24,13 @@ bundle exec ruby -Itest -Ilib test/merge_pr_test.rb   # one test file
 PBT_SORBET_TEST_SEED=42 bundle exec rake test   # replay a property failure with its seed
 PBT_SORBET_TEST_SEED=<run_id>-<shard> PBT_SORBET_TEST_RUNS=1000 bundle exec rake properties   # no-ci replay a nightly failure
 (cd examples && export BUNDLE_GEMFILE=$PWD/Gemfile && bundle install --quiet && bundle exec rspec && bundle exec ruby minitest/pricing_test.rb && bundle exec ruby smoke.rb)   # RSpec + Minitest examples (own Gemfile; CI job examples)
-bundle exec mutant run --since HEAD~1   # no-ci mutation-test the diff (CI mutant_changed; nightly runs it in full)
+bundle exec mutant run --since HEAD~1   # no-ci mutation-test the diff (not run in PR CI: too slow; nightly runs it in full)
 BUNDLE_GEMFILE=gemfiles/min.gemfile PBT_SORBET_PBT=min bundle exec rake test   # no-ci version-matrix leg (min|latest)
 ```
 
 Notes: `sorbet/config` ignores `/test` (`srb tc` skips tests). Matrix: ruby 3.3/3.4/4.0 x sorbet-runtime
 (`gemfiles/{min,latest}.gemfile`) x pbt (`PBT_SORBET_PBT=min|latest`). Min sorbet-runtime is 0.5.9767 (lowest verified; 0.5.9763 and older raise "negative argument" in sig handling of `m(a, b = 1, *r, c:)`;
-0.5.5175 and 0.4.4253 also break on Ruby 3.3 keyword args). pbt min == latest (1.0.0): identical legs for now. pbt version policy: min is 1.0.0; follow pbt minor releases within two weeks via the nightly `upstream_head` job. Extra CI: `properties_deep` (merge queue, 1000 runs), `mutant_changed` (PRs; non-gating, like nightly `mutant_full`, until surviving mutants are cleared: not in ci-ok `needs`), `nightly.yml` (20 seed shards, pbt main).
+0.5.5175 and 0.4.4253 also break on Ruby 3.3 keyword args). pbt min == latest (1.0.0): identical legs for now. pbt version policy: min is 1.0.0; follow pbt minor releases within two weeks via the nightly `upstream_head` job. Extra CI: `properties_deep` (merge queue, 1000 runs), `nightly.yml` (20 seed shards, pbt main).
 `bin/check-agents-md` (CI `agents_md`) runs every command above except `# no-ci` ones.
 
 ## Boundaries
