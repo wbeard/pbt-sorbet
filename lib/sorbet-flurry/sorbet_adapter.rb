@@ -42,7 +42,7 @@ module Flurry
 
     T::Sig::WithoutRuntime.sig { params(klass: T.untyped).returns(T::Hash[Symbol, T.untyped]) }
     def self.props(klass)
-      # `rules[:_tnilable]` is a private sorbet-runtime key, verified back to 0.5.6539.
+      # `rules[:_tnilable]` is a private sorbet-runtime key, verified back to 0.5.9767.
       klass.props.to_h do |name, rules|
         [name, { type: rules[:type_object], optional: rules.key?(:default) || rules[:_tnilable] ? true : false,
                  default: rules[:default] }]
@@ -72,6 +72,15 @@ module Flurry
                     return_type: sig.return_type, parameters: sig.parameters)
     end
 
+    # A block parameter whose type is not nilable: every call must pass a block, which Flurry cannot generate.
+    T::Sig::WithoutRuntime.sig { params(sig: Signature).returns(T::Boolean) }
+    def self.required_block?(sig)
+      type = sig.block_type
+      return false unless type
+
+      !(type.is_a?(T::Types::Union) && type.types.any? { |t| nil_type?(t) })
+    end
+
     # Types mentioned by a class's `initialize` sig (none without a sig).
     T::Sig::WithoutRuntime.sig { params(klass: T.untyped).returns(T::Array[T.untyped]) }
     def self.init_types(klass)
@@ -79,6 +88,33 @@ module Flurry
       return [] unless sig
 
       [*sig.arg_types.map(&:last), *sig.kwarg_types.values, sig.rest_type, sig.keyrest_type].compact
+    end
+
+    # Types of the `initialize` params every construction must supply (required positionals and keywords).
+    T::Sig::WithoutRuntime.sig { params(klass: T.untyped).returns(T::Array[T.untyped]) }
+    def self.required_init_types(klass) # rubocop:disable Metrics/AbcSize, Metrics/CyclomaticComplexity -- positional + keyword filters
+      sig = signature(klass.instance_method(:initialize))
+      return [] unless sig
+
+      required = sig.parameters.filter_map { |kind, name| name if kind == :req }
+      positional = sig.arg_types.filter_map { |name, type| type if required.include?(name) }
+      keywords = sig.kwarg_types.filter_map { |name, type| type if sig.req_kwarg_names.include?(name) }
+      positional + keywords
+    end
+
+    # A class the compiler can construct: concrete, and `initialize` has a sig or takes nothing.
+    T::Sig::WithoutRuntime.sig { params(klass: T.untyped).returns(T::Boolean) }
+    def self.buildable?(klass)
+      return false if abstract?(klass)
+
+      init = klass.instance_method(:initialize)
+      !signature(init).nil? || init.arity.zero?
+    end
+
+    # An abstract class (`abstract!`) cannot be instantiated.
+    T::Sig::WithoutRuntime.sig { params(klass: T.untyped).returns(T::Boolean) }
+    def self.abstract?(klass)
+      T::AbstractUtils.abstract_module?(klass)
     end
 
     T::Sig::WithoutRuntime.sig { params(type: T.untyped, value: T.untyped).returns(T::Boolean) }

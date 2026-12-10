@@ -33,6 +33,9 @@ class Pricing
   sig { params(a: Integer, blk: T.nilable(T.proc.void)).void }
   def with_block(a, &blk); end # rubocop:disable Naming/BlockForwarding -- the sig names it
 
+  sig { params(a: Integer, blk: T.proc.void).void }
+  def required_block(a, &blk); end # rubocop:disable Naming/BlockForwarding -- the sig names it
+
   sig { params(a: Integer, b: String, rest: Integer).void }
   def mixed(a, b = "x", *rest); end
 

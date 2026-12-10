@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "support/fixtures"
 
 class ConfigTest < Minitest::Test
   def teardown = Flurry.reset!
@@ -65,5 +66,16 @@ class ConfigTest < Minitest::Test
     arrays = Flurry.from(T::Array[Integer])
     Flurry.configure { |c| c.array_max = 50 }
     Pbt.assert(**Flurry::Testing.run_options) { Pbt.property(arrays) { |a| raise "grew" if a.size > 10 } }
+  end
+
+  def test_run_options_reads_leading_zero_runs_as_decimal
+    Pbt.assert(**Flurry::Testing.run_options, seed: 1) do
+      Pbt.property(Pbt.integer(min: 1, max: 5000), Pbt.integer(min: 0, max: 3)) do |n, zeros|
+        raw = ("0" * zeros) + n.to_s
+        assert_equal n, Flurry::Testing.run_options({ "FLURRY_TEST_RUNS" => raw }).fetch(:num_runs), raw
+      end
+    end
+    assert_equal 10, Flurry::Testing.run_options({ "FLURRY_TEST_RUNS" => "010" }).fetch(:num_runs)
+    assert_equal 8, Flurry::Testing.run_options({ "FLURRY_TEST_RUNS" => "08" }).fetch(:num_runs)
   end
 end

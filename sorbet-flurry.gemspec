@@ -15,7 +15,7 @@ Gem::Specification.new do |spec|
   spec.metadata["rubygems_mfa_required"] = "true"
 
   spec.add_dependency "pbt", ">= 1.0", "< 2"
-  spec.add_dependency "sorbet-runtime", ">= 0.5.6539"
+  spec.add_dependency "sorbet-runtime", ">= 0.5.9767"
 
   spec.add_development_dependency "minitest"
   spec.add_development_dependency "mutant"

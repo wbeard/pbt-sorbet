@@ -4,6 +4,6 @@
 /coverage/
 /tmp/
 *.gem
-Gemfile.lock
 gemfiles/*.lock
 .mutant/
+examples/Gemfile.lock

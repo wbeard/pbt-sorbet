@@ -4,6 +4,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pre-1.0, a bre
 
 ## [Unreleased]
 
+### Fixed
+
+- `Flurry.from` no longer hangs on a class with an optional (defaulted) `initialize` param of its own type, or on `T::Hash[Self, V]`: past `max_depth` optional init params are omitted and a hash with a recursing key type is empty.
+- Abstract classes and classes with no `initialize` sig are treated as unbuildable by the termination analysis.
+
+### Added
+
+- `Flurry::Testing.recursive_class`; `recursive_struct` also generates `T::Hash[Self, Integer]` fields.
+
 ## [0.1.0] - 2026-12-09
 
 First release (0.1.0): compile Sorbet types into pbt arbitraries.

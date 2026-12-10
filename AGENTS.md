@@ -25,15 +25,12 @@ FLURRY_TEST_SEED=42 bundle exec rake test   # replay a property failure with its
 FLURRY_TEST_SEED=<run_id>-<shard> FLURRY_TEST_RUNS=1000 bundle exec rake properties   # no-ci replay a nightly failure
 (cd examples && export BUNDLE_GEMFILE=$PWD/Gemfile && bundle install --quiet && bundle exec rspec && bundle exec ruby minitest/pricing_test.rb && bundle exec ruby smoke.rb)   # RSpec + Minitest examples (own Gemfile; CI job examples)
 bundle exec mutant run --since HEAD~1   # no-ci mutation-test the diff (CI mutant_changed; nightly runs it in full)
-```
-
-```sh
 BUNDLE_GEMFILE=gemfiles/min.gemfile FLURRY_PBT=min bundle exec rake test   # no-ci version-matrix leg (min|latest)
 ```
 
 Notes: `sorbet/config` ignores `/test` (`srb tc` skips tests). Matrix: ruby 3.3/3.4/4.0 x sorbet-runtime
-(`gemfiles/{min,latest}.gemfile`) x pbt (`FLURRY_PBT=min|latest`). Min sorbet-runtime is 0.5.6539 (lowest verified;
-0.5.5175 and 0.4.4253 break on Ruby 3.3 keyword args). pbt min == latest (1.0.0): identical legs for now. pbt version policy: min is 1.0.0; follow pbt minor releases within two weeks via the nightly `upstream_head` job. Extra CI: `properties_deep` (merge queue, 1000 runs), `mutant_changed` (PRs), `nightly.yml` (20 seed shards, pbt main).
+(`gemfiles/{min,latest}.gemfile`) x pbt (`FLURRY_PBT=min|latest`). Min sorbet-runtime is 0.5.9767 (lowest verified; 0.5.9763 and older raise "negative argument" in sig handling of `m(a, b = 1, *r, c:)`;
+0.5.5175 and 0.4.4253 also break on Ruby 3.3 keyword args). pbt min == latest (1.0.0): identical legs for now. pbt version policy: min is 1.0.0; follow pbt minor releases within two weeks via the nightly `upstream_head` job. Extra CI: `properties_deep` (merge queue, 1000 runs), `mutant_changed` (PRs; non-gating, like nightly `mutant_full`, until surviving mutants are cleared: not in ci-ok `needs`), `nightly.yml` (20 seed shards, pbt main).
 `bin/check-agents-md` (CI `agents_md`) runs every command above except `# no-ci` ones.
 
 ## Boundaries
@@ -48,7 +45,7 @@ Notes: `sorbet/config` ignores `/test` (`srb tc` skips tests). Matrix: ruby 3.3/
 - No `rand`, `Random`, `SecureRandom`, `Time.now` in `lib/`; randomness comes only from pbt.
 - Validity checks use `recursively_valid?`, never `valid?`.
 - Union branches: nil first. Up to four plain branches use an index tuple; wider or recursive unions draw the index with `bind` and build only the chosen branch (`Pbt.one_of` is never used: it does not shrink to nil).
-- The depth limit (`max_depth`, root struct = level 1) drops only recursing union branches (nil) and empties recursive collections; non-recursive nilables keep their coverage. Defaults: `string_max = 20`, `array_max = 10`, `max_depth = 4`.
+- `max_depth` (root struct = level 1) is a target, not a hard cap. Past it, recursing union branches drop to nil, recursive collections (hash keys included) are empty, and defaulted props and optional `initialize` params of a recursing type are omitted; required edges still build what they must. Non-recursive nilables keep their coverage. Defaults: `string_max = 20`, `array_max = 10`, `max_depth = 4`.
 - Property tests seed from `FLURRY_TEST_SEED` so failures reproduce.
 
 ## When you change X, also do Y
@@ -60,6 +57,7 @@ Notes: `sorbet/config` ignores `/test` (`srb tc` skips tests). Matrix: ruby 3.3/
 | encoding change | before/after `bench:shrink` numbers in the PR |
 | public API change | `api_surface.txt`, CHANGELOG, README |
 | sorbet adapter change | run the version matrix |
+| Gemfile.lock change (incl. Dependabot PRs) | `bundle exec tapioca gem` and commit `sorbet/rbi/gems`; CI's `tapioca gem --verify` enforces it |
 | new command | add it here and make sure it runs |
 
 ## Workflow

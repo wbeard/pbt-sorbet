@@ -125,10 +125,27 @@ class ReceiversTest < Minitest::Test
     end
   end
 
+  class Shape
+    extend T::Helpers
+
+    abstract!
+  end
+
+  def test_abstract_class_raises_at_build
+    e = assert_raises(Flurry::UnsupportedTypeError) { Flurry.from(Shape) }
+    assert_equal "can't generate abstract class #{Shape}\n  fix: register a generator with " \
+                 "`Flurry.register(#{Shape})` or pass `types:`", e.message
+    e = assert_raises(Flurry::UnsupportedTypeError) { Flurry.from(T::Array[Shape]) }
+    assert_includes e.message, "at path: element"
+  end
+
+  def test_top_level_error_has_no_empty_path_line
+    refute_includes assert_raises(Flurry::UnsupportedTypeError) { Flurry.from(Date) }.message, "at path"
+  end
+
   def test_user_class_without_initialize_sig_raises_unsupported
     e = assert_raises(Flurry::UnsupportedTypeError) { Flurry.from(Widget) }
-    assert_equal "no sig for #{Widget}#initialize; register a generator with Flurry.register(#{Widget})\n  at path: ",
-                 e.message
+    assert_equal "no sig for #{Widget}#initialize; register a generator with Flurry.register(#{Widget})", e.message
     e = assert_raises(Flurry::UnsupportedTypeError) { Flurry.from(T::Array[Widget]) }
     assert_includes e.message, "at path: element"
     assert_equal %i[element], e.path

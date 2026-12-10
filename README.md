@@ -176,7 +176,7 @@ Replay depends on pbt's seed. Code under test, `map`/`filter` blocks and registe
 
 ## Known limitations
 
-- A required back-edge through an intermediate struct reached via a nilable (`A { b: T.nilable(B) }`, `B { a: A }`) is currently rejected as non-terminating, although it terminates.
+- `max_depth` is a target, not a hard cap, when required props force nesting: a recursive cycle whose only exit sits behind required edges (`Order { items: T::Array[Item] }`, `Item { order: Order }`) still builds the required structs it needs, so a value can nest up to the cycle's required height past `max_depth` (never with a nilable or collection edge to cut instead). Past `max_depth`, recursing nilable branches become nil, recursive collections (and hash keys) are empty, and defaulted props and optional `initialize` params are omitted.
 - sorbet-runtime's sig wrapper can misread a trailing Hash positional as keywords when the sig has `**kwrest` and no required keyword, raising `TypeError` on call.
-- `T.proc` and `T.type_parameter` are unsupported.
+- `T.proc` and `T.type_parameter` are unsupported (a non-nilable `T.proc` block parameter is rejected when the args arbitrary is built; a nilable one is called without a block).
 - Unions wider than four branches and recursive unions draw the branch index with `bind` instead of a tuple (nil-first still holds).

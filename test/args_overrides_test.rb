@@ -17,7 +17,7 @@ class ArgsOverridesTest < Minitest::Test
     sig { params(payload: T::Hash[String, T.untyped]).void }
     def self.from_json(payload); end
 
-    sig { params(items: Integer, opts: Integer, blk: T.proc.void).void }
+    sig { params(items: Integer, opts: Integer, blk: T.nilable(T.proc.void)).void }
     def splats(*items, **opts, &blk); end # rubocop:disable Naming/BlockForwarding -- sig names the block
 
     sig { params(first: Integer, second: Integer, req: Integer, opt: Integer).void }

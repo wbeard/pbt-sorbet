@@ -83,6 +83,19 @@ class SigReaderTest < Minitest::Test
     assert(all.any? { |a| a.positional.size > 3 })
   end
 
+  def test_required_block_param_raises_at_build
+    meth = Pricing.instance_method(:required_block)
+    e = assert_raises(Flurry::UnsupportedTypeError) { Flurry.args(meth) }
+    assert_equal "can't generate block parameter :blk of Pricing#required_block (T.proc is not supported)\n  " \
+                 "at path: blk\n  fix: declare it T.nilable(T.proc...) so no block is passed", e.message
+    assert_equal %i[blk], e.path
+  end
+
+  def test_required_block_override_is_still_rejected_as_unknown_parameter
+    e = assert_raises(Flurry::Error) { Flurry.args(Pricing.instance_method(:required_block), blk: Pbt.integer) }
+    assert_equal "no parameter :blk on Pricing#required_block (parameters: a)", e.message
+  end
+
   def test_block_param_is_not_generated_and_call_without_block
     meth = Pricing.instance_method(:with_block)
     obj = Pricing.new

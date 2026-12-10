@@ -8,8 +8,15 @@ class CiWorkflowTest < Minitest::Test
   JOBS = WF.fetch("jobs")
   CI_OK = JOBS.fetch("ci-ok")
 
-  def test_ci_ok_needs_cover_every_job
-    assert_equal (JOBS.keys - ["ci-ok"]).sort, CI_OK.fetch("needs").sort
+  # Jobs that run but never gate a merge: mutation testing is red until its surviving mutants are cleared.
+  NON_GATING = %w[mutant_changed].freeze
+
+  def test_ci_ok_needs_cover_every_gating_job
+    assert_equal (JOBS.keys - ["ci-ok"] - NON_GATING).sort, CI_OK.fetch("needs").sort
+  end
+
+  def test_non_gating_jobs_exist_and_cannot_turn_checks_red
+    NON_GATING.each { |name| assert_equal true, JOBS.fetch(name)["continue-on-error"], name }
   end
 
   def test_ci_ok_runs_always
@@ -48,6 +55,24 @@ class CiWorkflowTest < Minitest::Test
     env = JOBS.fetch("unit").fetch("env")
     assert_includes env.fetch("BUNDLE_GEMFILE"), "matrix.sorbet_runtime"
     assert_equal "${{ matrix.pbt }}", env.fetch("FLURRY_PBT")
+    shrink = JOBS.fetch("shrink_quality").fetch("env")
+    assert_equal "${{ matrix.pbt }}", shrink.fetch("FLURRY_PBT")
+    assert_match(%r{/gemfiles/\w+\.gemfile\z}, shrink.fetch("BUNDLE_GEMFILE"))
+  end
+
+  def test_typecheck_job_verifies_committed_rbis
+    runs = JOBS.fetch("typecheck").fetch("steps").filter_map { |s| s["run"] }
+    verify = runs.index { |r| r.start_with?("bundle exec tapioca gem --verify") }
+    refute_nil verify
+    assert_operator verify, :<, runs.index("bundle exec rake typecheck")
+  end
+
+  def test_root_lockfile_committed_and_matrix_lockfiles_float
+    root = File.expand_path("..", __dir__)
+    ignored = File.read(File.join(root, ".gitignore")).lines.map(&:strip)
+    refute_includes ignored, "Gemfile.lock"
+    assert_includes ignored, "gemfiles/*.lock"
+    assert File.exist?(File.join(root, "Gemfile.lock"))
   end
 
   def test_gemfiles_exist_for_each_sorbet_runtime_axis
@@ -91,7 +116,7 @@ class CiWorkflowTest < Minitest::Test
 
   def test_ci_ok_needs_include_new_jobs
     assert_includes CI_OK.fetch("needs"), "properties_deep"
-    assert_includes CI_OK.fetch("needs"), "mutant_changed"
+    refute_includes CI_OK.fetch("needs"), "mutant_changed"
   end
 
   def test_mutant_config_is_opensource
@@ -131,7 +156,8 @@ class NightlyWorkflowTest < Minitest::Test
     assert_includes JOBS.fetch("mutant_full").fetch("steps").last.fetch("run"), "mutant run"
 
     report = JOBS.fetch("report")
-    assert_equal %w[mutant_full random_seeds upstream_head], report.fetch("needs").sort
+    assert_equal %w[random_seeds upstream_head], report.fetch("needs").sort # mutant_full is non-gating
+    assert_equal true, JOBS.fetch("mutant_full")["continue-on-error"]
     assert_equal "failure() || needs.upstream_head.outputs.outcome == 'failure'", report.fetch("if")
     assert_includes report.fetch("steps").last.fetch("run"), "bin/nightly-report"
   end

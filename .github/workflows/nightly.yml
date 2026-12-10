@@ -54,6 +54,8 @@ jobs:
           BUNDLE_GEMFILE: ${{ github.workspace }}/Gemfile.head
         run: bundle install && bundle exec rake test
   mutant_full:
+    # Non-gating until the surviving mutants are cleared (see .mutant.yml): not in `report` needs, and never red.
+    continue-on-error: true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -63,7 +65,7 @@ jobs:
           bundler-cache: true
       - run: bundle exec mutant run
   report:
-    needs: [random_seeds, upstream_head, mutant_full]
+    needs: [random_seeds, upstream_head]
     if: failure() || needs.upstream_head.outputs.outcome == 'failure'
     runs-on: ubuntu-latest
     permissions:

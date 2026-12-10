@@ -6,7 +6,7 @@ source "https://rubygems.org"
 
 gem "pbt", "= 1.0.0" if ENV["FLURRY_PBT"] == "min"
 gem "sorbet-flurry", path: ".."
-gem "sorbet-runtime", "= 0.5.6539"
+gem "sorbet-runtime", "= 0.5.9767"
 
 gem "minitest"
 gem "prism", ">= 1.0"
