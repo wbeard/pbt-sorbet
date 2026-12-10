@@ -65,7 +65,7 @@ class MergePrTest < Minitest::Test
   def test_merges_when_all_green
     err, st, log = run_gate
     assert_predicate st, :success?, err
-    assert_includes log, "pr merge 7 --squash"
+    assert_includes log, "pr merge 7 --squash --match-head-commit #{SHA}"
   end
 
   def test_settings_deny_list

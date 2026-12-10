@@ -31,7 +31,7 @@ CI matrix legs are identical for now. Later tasks add `bench:shrink` and more he
 
 - No `rand`, `Random`, `SecureRandom`, `Time.now` in `lib/`; randomness comes only from pbt.
 - Validity checks use `recursively_valid?`, never `valid?`.
-- Union branches: nil first (index-tuple encoding); `Pbt.one_of` past four branches.
+- Union branches: nil first. Up to four plain branches use an index tuple; wider or recursive unions draw the index with `bind` and build only the chosen branch (`Pbt.one_of` is never used: it does not shrink to nil).
 - The depth limit (`max_depth`) forces nil. Defaults: `string_max = 20`, `array_max = 10`, `max_depth = 4`.
 - Property tests seed from `FLURRY_TEST_SEED` so failures reproduce.
 

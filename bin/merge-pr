@@ -21,4 +21,4 @@ statuses = gh_json("api", "repos/{owner}/{repo}/commits/#{pr.fetch("headRefOid")
 verdict = MergeGate.verdict(pr, statuses, reviewer_login: REVIEWER_LOGIN)
 abort verdict unless verdict == :ok
 
-exec "gh", "pr", "merge", pr["number"].to_s, "--squash"
+exec "gh", "pr", "merge", pr["number"].to_s, "--squash", "--match-head-commit", pr.fetch("headRefOid")

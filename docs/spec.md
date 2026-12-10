@@ -260,7 +260,7 @@ def union(branches, path:, depth:)
 end
 ```
 
-The tuple generates every branch on each draw. That is cheap for nilables but wasteful for wide unions; past four branches, fall back to `Pbt.one_of` and accept branch-sticky shrinking.
+The tuple generates every branch on each draw. That is cheap for nilables but wasteful for wide unions: wide (more than four branches) or recursive unions draw the index with `bind` and build only the chosen branch.
 
 ### Sizes and recursion
 
@@ -633,7 +633,7 @@ Start from the spike's compiler and harden it before building the API on top. Ea
 | Integration | Separate gem using pbt's public API, not a fork or merge | Ships independently; pbt stays the engine; pre-1.0 internals stay out of reach |
 | Name | Flurry; gem `sorbet-flurry`, module `Flurry`, files under `lib/sorbet-flurry/` | `flurry` alone is taken on rubygems.org; `lib/sorbet/` would claim Sorbet's namespace and `lib/flurry/` would collide with the flurry gem's files |
 | Type source | sorbet-runtime at runtime | Resolved types for free |
-| Unions | Nil-first index tuple, `one_of` past four branches | pbt's `one_of` never shrinks to earlier branches |
+| Unions | Nil-first index tuple; wide or recursive unions draw the index with `bind` | pbt's `one_of` never shrinks to earlier branches |
 | Return check | A helper (`valid_return?`), not automatic | No runner to hook into |
 | T.untyped | Raise with a path | Forces the convention to be written down as an override |
 | Boundaries | Prism boundary test, not Packwerk | Three rules |

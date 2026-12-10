@@ -15,7 +15,7 @@ Mark each finding `must-fix` or `nit`. Every behavioral claim cites `file:line`.
 - Randomness in `lib/`: `rand`, `Random`, `SecureRandom`, `Time.now`; `send`, `instance_variable_get`,
   `const_get` on pbt objects.
 - `valid?` used where `recursively_valid?` is required.
-- Union arbitrary not nil-first, or `Pbt.one_of` not used past four branches.
+- Union arbitrary not nil-first, or uses `Pbt.one_of`.
 - New runtime dependency beyond `pbt` and `sorbet-runtime`.
 - Behavior change without a test; an invariant tested only by examples instead of a property.
 - Public API change without `api_surface.txt`, CHANGELOG and README updates.

@@ -7,7 +7,7 @@ Gem::Specification.new do |spec|
   spec.version = Flurry::VERSION
   spec.authors = ["Flurry contributors"]
   spec.summary = "Compile Sorbet types into pbt arbitraries."
-  spec.homepage = "https://github.com/<org>/sorbet-flurry"
+  spec.homepage = "https://github.com/wbeard/flurry"
   spec.license = "MIT"
   spec.required_ruby_version = ">= 3.3"
   spec.files = Dir["lib/**/*.rb", "README.md", "CHANGELOG.md", "LICENSE.txt"]
