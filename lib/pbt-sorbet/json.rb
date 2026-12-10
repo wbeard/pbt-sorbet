@@ -1,7 +1,7 @@
 # typed: strict
 # frozen_string_literal: true
 
-module Flurry
+module PbtSorbet
   extend T::Sig
 
   # JSON-shaped values: nil, booleans, Integers, finite Floats, Strings, Arrays and String-keyed Hashes.

@@ -5,10 +5,10 @@
 # (false: the tag exists, so skip). Aborts on an empty/malformed version or one not above every existing v* tag.
 # Also aborts while the gemspec homepage still holds the `/ORG/` placeholder.
 # Usage: bin/release-tag [VERSION_FILE [GEMSPEC]]   (run in a checkout that has the tags)
-version = File.read(ARGV.fetch(0, "lib/sorbet-flurry/version.rb"))[/VERSION = "([^"]*)"/, 1].to_s
+version = File.read(ARGV.fetch(0, "lib/pbt-sorbet/version.rb"))[/VERSION = "([^"]*)"/, 1].to_s
 abort "bad version #{version.inspect}" unless version.match?(/\A[0-9]+\.[0-9]+\.[0-9]+(\.[A-Za-z0-9.]+)?\z/)
 
-gemspec = ARGV.fetch(1, "sorbet-flurry.gemspec")
+gemspec = ARGV.fetch(1, "pbt-sorbet.gemspec")
 placeholder = File.exist?(gemspec) && File.read(gemspec).match?(%r{homepage\s*=\s*"[^"]*/ORG/})
 abort "#{gemspec}: homepage still has the /ORG/ placeholder; set the real repository URL" if placeholder
 

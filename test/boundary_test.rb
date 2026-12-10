@@ -3,13 +3,13 @@
 require "test_helper"
 
 class BoundaryTest < Minitest::Test
-  PrismRefs = Flurry::Testing::PrismRefs
+  PrismRefs = PbtSorbet::Testing::PrismRefs
   PBT_PUBLIC = %w[Pbt.integer Pbt.string Pbt.array Pbt.tuple Pbt.fixed_hash Pbt.hash Pbt.one_of
                   Pbt.constant Pbt.constant_from Pbt.float Pbt.symbol Pbt.boolean].freeze
   ROOT = File.expand_path("..", __dir__)
 
   def test_lib_respects_boundaries
-    Dir[File.join(ROOT, "lib/sorbet-flurry/**/*.rb")].each do |file|
+    Dir[File.join(ROOT, "lib/pbt-sorbet/**/*.rb")].each do |file|
       refs = PrismRefs.constant_references(Prism.parse_file(file))
       assert_empty PrismRefs.pbt_refs(refs) - PBT_PUBLIC, "#{file} uses pbt internals"
       assert_empty refs.grep(/\A(RSpec|Minitest)\b/), "#{file} depends on a test framework"

@@ -6,10 +6,10 @@ require "test_helper"
 require_relative "support/sig_fixtures"
 
 class ReceiversTest < Minitest::Test
-  cover "Flurry::SigReader*"
-  cover "Flurry::Compiler*"
+  cover "PbtSorbet::SigReader*"
+  cover "PbtSorbet::Compiler*"
 
-  Testing = Flurry::Testing
+  Testing = PbtSorbet::Testing
 
   class Quote < T::Struct
     const :cents, Integer
@@ -76,7 +76,7 @@ class ReceiversTest < Minitest::Test
   def test_unbound_method_builds_receiver_from_initialize_sig
     meth = Shop.instance_method(:quote)
     Pbt.assert(**Testing.run_options) do
-      Pbt.property(Flurry.args(meth)) do |args|
+      Pbt.property(PbtSorbet.args(meth)) do |args|
         unless args.receiver.is_a?(Shop) && args.receiver.rate.is_a?(Float)
           raise "bad receiver #{args.receiver.inspect}"
         end
@@ -89,7 +89,7 @@ class ReceiversTest < Minitest::Test
     Pbt.assert(**Testing.run_options) do
       Pbt.property(Testing.signed_method) do |meth|
         Pbt.assert(num_runs: 5, **Testing.run_options.except(:num_runs)) do
-          Pbt.property(Flurry.args(meth)) do |args|
+          Pbt.property(PbtSorbet.args(meth)) do |args|
             raise "receiver is not an owner instance" unless args.receiver.is_a?(meth.owner)
 
             args.call(meth)
@@ -101,14 +101,14 @@ class ReceiversTest < Minitest::Test
 
   def test_bound_method_has_nil_receiver
     Pbt.assert(num_runs: 10, **Testing.run_options.except(:num_runs)) do
-      Pbt.property(Flurry.args(Shop.new(rate: 1.0).method(:quote))) do |args|
+      Pbt.property(PbtSorbet.args(Shop.new(rate: 1.0).method(:quote))) do |args|
         raise "receiver" unless args.receiver.nil?
       end
     end
   end
 
   def test_class_method_has_nil_receiver
-    assert_raises(Flurry::UntypedError) { Flurry.args(Pricing.method(:cart_from_json)) }
+    assert_raises(PbtSorbet::UntypedError) { PbtSorbet.args(Pricing.method(:cart_from_json)) }
   end
 
   def test_user_class_param_built_from_initialize_sig
@@ -118,7 +118,7 @@ class ReceiversTest < Minitest::Test
       sig { params(shop: Shop).void }
       def take(shop); end
     end
-    [Flurry.args(holder.instance_method(:take)).map { |a| a.positional.first }, Flurry.from(Shop)].each do |arb|
+    [PbtSorbet.args(holder.instance_method(:take)).map { |a| a.positional.first }, PbtSorbet.from(Shop)].each do |arb|
       Pbt.assert(**Testing.run_options) do
         Pbt.property(arb) { |s| raise "not a Shop" unless s.is_a?(Shop) && s.rate.is_a?(Float) }
       end
@@ -132,21 +132,21 @@ class ReceiversTest < Minitest::Test
   end
 
   def test_abstract_class_raises_at_build
-    e = assert_raises(Flurry::UnsupportedTypeError) { Flurry.from(Shape) }
+    e = assert_raises(PbtSorbet::UnsupportedTypeError) { PbtSorbet.from(Shape) }
     assert_equal "can't generate abstract class #{Shape}\n  fix: register a generator with " \
-                 "`Flurry.register(#{Shape})` or pass `types:`", e.message
-    e = assert_raises(Flurry::UnsupportedTypeError) { Flurry.from(T::Array[Shape]) }
+                 "`PbtSorbet.register(#{Shape})` or pass `types:`", e.message
+    e = assert_raises(PbtSorbet::UnsupportedTypeError) { PbtSorbet.from(T::Array[Shape]) }
     assert_includes e.message, "at path: element"
   end
 
   def test_top_level_error_has_no_empty_path_line
-    refute_includes assert_raises(Flurry::UnsupportedTypeError) { Flurry.from(Date) }.message, "at path"
+    refute_includes assert_raises(PbtSorbet::UnsupportedTypeError) { PbtSorbet.from(Date) }.message, "at path"
   end
 
   def test_user_class_without_initialize_sig_raises_unsupported
-    e = assert_raises(Flurry::UnsupportedTypeError) { Flurry.from(Widget) }
-    assert_equal "no sig for #{Widget}#initialize; register a generator with Flurry.register(#{Widget})", e.message
-    e = assert_raises(Flurry::UnsupportedTypeError) { Flurry.from(T::Array[Widget]) }
+    e = assert_raises(PbtSorbet::UnsupportedTypeError) { PbtSorbet.from(Widget) }
+    assert_equal "no sig for #{Widget}#initialize; register a generator with PbtSorbet.register(#{Widget})", e.message
+    e = assert_raises(PbtSorbet::UnsupportedTypeError) { PbtSorbet.from(T::Array[Widget]) }
     assert_includes e.message, "at path: element"
     assert_equal %i[element], e.path
   end
@@ -160,10 +160,10 @@ class ReceiversTest < Minitest::Test
     end
 
     Pbt.assert(num_runs: 5, **Testing.run_options.except(:num_runs)) do
-      Pbt.property(Flurry.args(klass.instance_method(:go))) { |a| raise "x" unless a.receiver.is_a?(klass) }
+      Pbt.property(PbtSorbet.args(klass.instance_method(:go))) { |a| raise "x" unless a.receiver.is_a?(klass) }
     end
     Pbt.assert(num_runs: 5, **Testing.run_options.except(:num_runs)) do
-      Pbt.property(Flurry.from(Plain)) { |p| raise "x" unless p.instance_of?(Plain) }
+      Pbt.property(PbtSorbet.from(Plain)) { |p| raise "x" unless p.instance_of?(Plain) }
     end
   end
 
@@ -176,30 +176,30 @@ class ReceiversTest < Minitest::Test
       sig { void }
       def go; end
     end
-    e = assert_raises(Flurry::UnsupportedTypeError) { Flurry.args(klass.instance_method(:go)) }
+    e = assert_raises(PbtSorbet::UnsupportedTypeError) { PbtSorbet.args(klass.instance_method(:go)) }
     assert_equal %i[receiver], e.path
   end
 
   def test_user_class_that_always_recurses_has_no_terminator
-    e = assert_raises(Flurry::UnsupportedTypeError) { Flurry.from(Forever) }
+    e = assert_raises(PbtSorbet::UnsupportedTypeError) { PbtSorbet.from(Forever) }
     assert_includes e.message, "recursive type #{Forever} has no terminating branch"
     assert_equal %i[again], e.path
   end
 
   def test_sig_params_start_at_depth_zero
-    Flurry.configure { |c| c.max_depth = 2 }
+    PbtSorbet.configure { |c| c.max_depth = 2 }
     holder = Class.new do
       extend T::Sig
 
       sig { params(rose: Rose).void }
       def take(rose); end
     end
-    arb = Flurry.args(holder.instance_method(:take)).map { |a| a.positional.first }
+    arb = PbtSorbet.args(holder.instance_method(:take)).map { |a| a.positional.first }
     seen = []
     Pbt.assert(**Testing.run_options) { Pbt.property(arb) { |r| seen << r.kids.size } }
     assert(seen.any?(&:positive?), "nested kids never generated")
   ensure
-    Flurry.reset!
+    PbtSorbet.reset!
   end
 
   class NeedsThing
@@ -213,11 +213,11 @@ class ReceiversTest < Minitest::Test
   end
 
   def test_untyped_receiver_initialize_param_hints_register_not_override
-    e = assert_raises(Flurry::UntypedError) { Flurry.args(NeedsThing.instance_method(:run)) }
+    e = assert_raises(PbtSorbet::UntypedError) { PbtSorbet.args(NeedsThing.instance_method(:run)) }
     assert_equal <<~MSG.chomp, e.message
       can't generate #{NeedsThing}#initialize(thing)
         at path: receiver → thing → T.untyped
-        fix: register a generator with `Flurry.register(#{NeedsThing})` or tighten the sig
+        fix: register a generator with `PbtSorbet.register(#{NeedsThing})` or tighten the sig
     MSG
   end
 
@@ -239,33 +239,33 @@ class ReceiversTest < Minitest::Test
   end
 
   def test_nested_initialize_hint_names_the_innermost_class
-    e = assert_raises(Flurry::UntypedError) { Flurry.args(Deep.instance_method(:run)) }
-    assert_includes e.message, "fix: register a generator with `Flurry.register(#{Inner})` or tighten the sig"
+    e = assert_raises(PbtSorbet::UntypedError) { PbtSorbet.args(Deep.instance_method(:run)) }
+    assert_includes e.message, "fix: register a generator with `PbtSorbet.register(#{Inner})` or tighten the sig"
   end
 
   def test_top_level_param_of_user_class_hints_override
-    e = assert_raises(Flurry::UntypedError) { Flurry.args(Top.instance_method(:go)) }
+    e = assert_raises(PbtSorbet::UntypedError) { PbtSorbet.args(Top.instance_method(:go)) }
     assert_includes e.message, "fix: pass `inner: <arbitrary>` or tighten the sig"
   end
 
   def test_nested_user_class_errors_carry_the_full_path
-    e = assert_raises(Flurry::UntypedError) { Flurry.from(Outer) }
+    e = assert_raises(PbtSorbet::UntypedError) { PbtSorbet.from(Outer) }
     assert_equal %i[inner thing], e.path
   end
 
   def test_optional_initialize_params_are_sometimes_omitted
-    Pbt.assert(**Testing.run_options) { Pbt.property(Flurry.from(Opt)) { |o| raise "x" unless o.is_a?(Opt) } }
+    Pbt.assert(**Testing.run_options) { Pbt.property(PbtSorbet.from(Opt)) { |o| raise "x" unless o.is_a?(Opt) } }
   end
 
   def test_recursive_user_class_respects_max_depth
     seen = []
-    Pbt.assert(**Testing.run_options) { Pbt.property(Flurry.from(Chain)) { |c| seen << c.depth } }
-    assert_equal Flurry.config.max_depth, seen.max
+    Pbt.assert(**Testing.run_options) { Pbt.property(PbtSorbet.from(Chain)) { |c| seen << c.depth } }
+    assert_equal PbtSorbet.config.max_depth, seen.max
   end
 
   def test_receiver_shrinks_with_args
     min = Pbt.check(seed: 1, num_runs: 20) do
-      Pbt.property(Flurry.args(Shop.instance_method(:quote))) { |_| raise "always" }
+      Pbt.property(PbtSorbet.args(Shop.instance_method(:quote))) { |_| raise "always" }
     end.counterexample
     assert_equal 0.0, min.receiver.rate
     assert_equal [0], min.positional

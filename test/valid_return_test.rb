@@ -6,9 +6,9 @@ require "test_helper"
 require_relative "support/sig_fixtures"
 
 class ValidReturnTest < Minitest::Test
-  cover "Flurry*"
+  cover "PbtSorbet*"
 
-  Testing = Flurry::Testing
+  Testing = PbtSorbet::Testing
 
   def returning(type)
     klass = Class.new
@@ -20,12 +20,13 @@ class ValidReturnTest < Minitest::Test
 
   def test_agrees_with_recursively_valid
     pair = Testing.sorbet_type.bind do |type|
-      Pbt.tuple(Pbt.constant(type), Pbt.one_of(Flurry.from(type), Testing.sorbet_type.bind { |t| Flurry.from(t) }))
+      other = Testing.sorbet_type.bind { |t| PbtSorbet.from(t) }
+      Pbt.tuple(Pbt.constant(type), Pbt.one_of(PbtSorbet.from(type), other))
     end
     Pbt.assert(**Testing.run_options) do
       Pbt.property(pair) do |(type, value)|
         expected = T::Utils.coerce(type).recursively_valid?(value)
-        raise "#{type.inspect} vs #{value.inspect}" unless Flurry.valid_return?(returning(type), value) == expected
+        raise "#{type.inspect} vs #{value.inspect}" unless PbtSorbet.valid_return?(returning(type), value) == expected
       end
     end
   end
@@ -38,7 +39,11 @@ class ValidReturnTest < Minitest::Test
       def m; end
     end.instance_method(:m)
     any = Pbt.one_of(Pbt.integer, Pbt.string, Pbt.array(Pbt.boolean), Pbt.nil)
-    Pbt.assert(**Testing.run_options) { Pbt.property(any) { |v| raise v.inspect unless Flurry.valid_return?(meth, v) } }
+    Pbt.assert(**Testing.run_options) do
+      Pbt.property(any) do |v|
+        raise v.inspect unless PbtSorbet.valid_return?(meth, v)
+      end
+    end
   end
 
   def test_void_returns_true_for_anything
@@ -48,33 +53,33 @@ class ValidReturnTest < Minitest::Test
       sig { void }
       def m; end
     end.instance_method(:m)
-    [nil, 1, "x"].each { |v| assert Flurry.valid_return?(meth, v) }
+    [nil, 1, "x"].each { |v| assert PbtSorbet.valid_return?(meth, v) }
   end
 
   def test_generics_are_checked_recursively
     meth = returning(T::Array[Integer])
-    assert Flurry.valid_return?(meth, [1])
-    refute Flurry.valid_return?(meth, ["a"])
+    assert PbtSorbet.valid_return?(meth, [1])
+    refute PbtSorbet.valid_return?(meth, ["a"])
     assert T::Array[Integer].valid?(["a"])
   end
 
   def test_nilable_and_struct_returns
-    assert Flurry.valid_return?(returning(T.nilable(Integer)), nil)
-    refute Flurry.valid_return?(returning(T.nilable(Integer)), "x")
-    cart = Flurry::Testing::Fixtures::Cart
-    assert Flurry.valid_return?(returning(cart), Flurry.from(cart).then { |a| draw(a) })
-    refute Flurry.valid_return?(returning(cart), 1)
+    assert PbtSorbet.valid_return?(returning(T.nilable(Integer)), nil)
+    refute PbtSorbet.valid_return?(returning(T.nilable(Integer)), "x")
+    cart = PbtSorbet::Testing::Fixtures::Cart
+    assert PbtSorbet.valid_return?(returning(cart), PbtSorbet.from(cart).then { |a| draw(a) })
+    refute PbtSorbet.valid_return?(returning(cart), 1)
   end
 
   def test_no_sig_raises_no_sig_error
-    e = assert_raises(Flurry::NoSigError) { Flurry.valid_return?(Pricing.instance_method(:unsigned), 1) }
+    e = assert_raises(PbtSorbet::NoSigError) { PbtSorbet.valid_return?(Pricing.instance_method(:unsigned), 1) }
     assert_equal "no sig for Pricing#unsigned", e.message
   end
 
   def test_works_for_class_methods
     meth = Pricing.method(:cart_from_json)
-    assert Flurry.valid_return?(meth, Flurry::Testing::Fixtures::Cart.new(items: []))
-    refute Flurry.valid_return?(meth, 1)
+    assert PbtSorbet.valid_return?(meth, PbtSorbet::Testing::Fixtures::Cart.new(items: []))
+    refute PbtSorbet.valid_return?(meth, 1)
   end
 
   def test_integrated
@@ -86,7 +91,7 @@ class ValidReturnTest < Minitest::Test
     end
     meth = klass.instance_method(:m)
     Pbt.assert(**Testing.run_options) do
-      Pbt.property(Flurry.args(meth)) { |args| raise "bad" unless Flurry.valid_return?(meth, args.call(meth)) }
+      Pbt.property(PbtSorbet.args(meth)) { |args| raise "bad" unless PbtSorbet.valid_return?(meth, args.call(meth)) }
     end
   end
 

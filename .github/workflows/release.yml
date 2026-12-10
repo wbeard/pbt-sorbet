@@ -3,7 +3,7 @@ name: release
 on:
   push:
     branches: [main]
-    paths: [lib/sorbet-flurry/version.rb]
+    paths: [lib/pbt-sorbet/version.rb]
 
 permissions:
   contents: read

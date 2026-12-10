@@ -1,7 +1,7 @@
 # typed: false
 # frozen_string_literal: true
 
-module Flurry
+module PbtSorbet
   module Testing
     # Generated methods with sigs, and the sig-conformance check for Args.
     module SignedMethod # rubocop:disable Metrics/ModuleLength -- generator, echo source and checker share one table of kinds
@@ -65,7 +65,7 @@ module Flurry
       def self.default_for(kind, type, generated)
         return Pbt.constant(nil) unless OPTIONAL.include?(kind)
 
-        generated ? Flurry.from(type) : Pbt.constant(Omit::SENTINEL)
+        generated ? PbtSorbet.from(type) : Pbt.constant(Omit::SENTINEL)
       end
       private_class_method :default_for
 
@@ -98,8 +98,8 @@ module Flurry
         keyrest = params.find { |kind, _, _| kind == :keyrest }&.fetch(1)
         <<~RUBY
           def m(#{params.map { |kind, name, _| declaration(kind, name) }.join(", ")})
-            drop = ->(h) { h.reject { |_, v| Flurry::Omit::SENTINEL.equal?(v) } }
-            [[#{pos.join(", ")}].reject { |v| Flurry::Omit::SENTINEL.equal?(v) } + #{rest || "[]"},
+            drop = ->(h) { h.reject { |_, v| PbtSorbet::Omit::SENTINEL.equal?(v) } }
+            [[#{pos.join(", ")}].reject { |v| PbtSorbet::Omit::SENTINEL.equal?(v) } + #{rest || "[]"},
              drop.({ #{kws.join(", ")} }).merge(#{keyrest || "{}"})]
           end
         RUBY

@@ -1,4 +1,4 @@
-# Flurry (gem `sorbet-flurry`)
+# pbt-sorbet
 
 Compiles Sorbet types into pbt arbitraries. That is all: no forall, adapters or reporters (propose those in an issue).
 
@@ -21,23 +21,23 @@ bundle exec bin/api-surface --check     # api_surface.txt vs lib/ (CI api_surfac
 bundle exec rake bench:shrink           # per-case shrink steps and ms; fails if steps > 1.5x bench/shrink_baseline.json
 bundle exec rake bench:shrink:record    # no-ci rewrite the baseline (run only for an intended encoding change)
 bundle exec ruby -Itest -Ilib test/merge_pr_test.rb   # one test file
-FLURRY_TEST_SEED=42 bundle exec rake test   # replay a property failure with its seed
-FLURRY_TEST_SEED=<run_id>-<shard> FLURRY_TEST_RUNS=1000 bundle exec rake properties   # no-ci replay a nightly failure
+PBT_SORBET_TEST_SEED=42 bundle exec rake test   # replay a property failure with its seed
+PBT_SORBET_TEST_SEED=<run_id>-<shard> PBT_SORBET_TEST_RUNS=1000 bundle exec rake properties   # no-ci replay a nightly failure
 (cd examples && export BUNDLE_GEMFILE=$PWD/Gemfile && bundle install --quiet && bundle exec rspec && bundle exec ruby minitest/pricing_test.rb && bundle exec ruby smoke.rb)   # RSpec + Minitest examples (own Gemfile; CI job examples)
 bundle exec mutant run --since HEAD~1   # no-ci mutation-test the diff (CI mutant_changed; nightly runs it in full)
-BUNDLE_GEMFILE=gemfiles/min.gemfile FLURRY_PBT=min bundle exec rake test   # no-ci version-matrix leg (min|latest)
+BUNDLE_GEMFILE=gemfiles/min.gemfile PBT_SORBET_PBT=min bundle exec rake test   # no-ci version-matrix leg (min|latest)
 ```
 
 Notes: `sorbet/config` ignores `/test` (`srb tc` skips tests). Matrix: ruby 3.3/3.4/4.0 x sorbet-runtime
-(`gemfiles/{min,latest}.gemfile`) x pbt (`FLURRY_PBT=min|latest`). Min sorbet-runtime is 0.5.9767 (lowest verified; 0.5.9763 and older raise "negative argument" in sig handling of `m(a, b = 1, *r, c:)`;
+(`gemfiles/{min,latest}.gemfile`) x pbt (`PBT_SORBET_PBT=min|latest`). Min sorbet-runtime is 0.5.9767 (lowest verified; 0.5.9763 and older raise "negative argument" in sig handling of `m(a, b = 1, *r, c:)`;
 0.5.5175 and 0.4.4253 also break on Ruby 3.3 keyword args). pbt min == latest (1.0.0): identical legs for now. pbt version policy: min is 1.0.0; follow pbt minor releases within two weeks via the nightly `upstream_head` job. Extra CI: `properties_deep` (merge queue, 1000 runs), `mutant_changed` (PRs; non-gating, like nightly `mutant_full`, until surviving mutants are cleared: not in ci-ok `needs`), `nightly.yml` (20 seed shards, pbt main).
 `bin/check-agents-md` (CI `agents_md`) runs every command above except `# no-ci` ones.
 
 ## Boundaries
 
-- sorbet-runtime internals (`T::Types::*`, `T::Private::*`) only in `lib/sorbet-flurry/sorbet_adapter.rb`.
+- sorbet-runtime internals (`T::Types::*`, `T::Private::*`) only in `lib/pbt-sorbet/sorbet_adapter.rb`.
 - pbt public API only (`Pbt.integer`, `Pbt.array`, ... no `Sample`, runner internals, private constants).
-- No RSpec/Minitest constants in `lib/`; Flurry must load with neither.
+- No RSpec/Minitest constants in `lib/`; pbt-sorbet must load with neither.
 - Runtime deps are exactly `pbt` and `sorbet-runtime`.
 
 ## Invariants
@@ -46,14 +46,14 @@ Notes: `sorbet/config` ignores `/test` (`srb tc` skips tests). Matrix: ruby 3.3/
 - Validity checks use `recursively_valid?`, never `valid?`.
 - Union branches: nil first. Up to four plain branches use an index tuple; wider or recursive unions draw the index with `bind` and build only the chosen branch (`Pbt.one_of` is never used: it does not shrink to nil).
 - `max_depth` (root struct = level 1) is a target, not a hard cap. Past it, recursing union branches drop to nil, recursive collections (hash keys included) are empty, and defaulted props and optional `initialize` params of a recursing type are omitted; required edges still build what they must. Non-recursive nilables keep their coverage. Defaults: `string_max = 20`, `array_max = 10`, `max_depth = 4`.
-- Property tests seed from `FLURRY_TEST_SEED` so failures reproduce.
+- Property tests seed from `PBT_SORBET_TEST_SEED` so failures reproduce.
 
 ## When you change X, also do Y
 
 | Change | Also |
 | --- | --- |
-| new type kind | `Flurry::Testing.sorbet_type` coverage and a benchmark case |
-| new sig parameter kind | `Flurry::Testing.signed_method` coverage and `args_match_sig?` |
+| new type kind | `PbtSorbet::Testing.sorbet_type` coverage and a benchmark case |
+| new sig parameter kind | `PbtSorbet::Testing.signed_method` coverage and `args_match_sig?` |
 | encoding change | before/after `bench:shrink` numbers in the PR |
 | public API change | `api_surface.txt`, CHANGELOG, README |
 | sorbet adapter change | run the version matrix |
@@ -65,7 +65,7 @@ Notes: `sorbet/config` ignores `/test` (`srb tc` skips tests). Matrix: ruby 3.3/
 `/ship`, `/steward` and the review skill are user-level skills, not shipped in this repo. Write the failing
 test first, implement, run the full local gate, open a PR whose description includes test evidence. Merge only
 with `bin/merge-pr <number>`: it needs green `ci-ok`, no draft, no `needs-human` label, and a clean `agent-review`
-status on the head commit posted by `flurry-reviewer[bot]`. At most 3 review rounds, then label `needs-human`.
+status on the head commit posted by `pbt-sorbet-reviewer[bot]`. At most 3 review rounds, then label `needs-human`.
 
 ## Never do (deny rules match how a command is written; a wrapper would bypass them, so do not wrap)
 

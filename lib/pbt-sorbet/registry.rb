@@ -1,7 +1,7 @@
 # typed: strict
 # frozen_string_literal: true
 
-module Flurry
+module PbtSorbet
   # Project-wide generators by type. Blocks run on `fetch` (the Scope memoizes per compile), not at registration.
   class Registry
     extend T::Sig
@@ -17,7 +17,7 @@ module Flurry
 
     sig { params(type: T.untyped, blk: T.nilable(T.proc.returns(T.untyped))).void }
     def register(type, &blk)
-      raise ArgumentError, "Flurry.register needs a block returning a Pbt arbitrary" unless blk
+      raise ArgumentError, "PbtSorbet.register needs a block returning a Pbt arbitrary" unless blk
 
       @entries[SorbetAdapter.coerce(type)] = blk
     end

@@ -1,13 +1,13 @@
 # frozen_string_literal: true
 
-require_relative "lib/sorbet-flurry/version"
+require_relative "lib/pbt-sorbet/version"
 
 Gem::Specification.new do |spec|
-  spec.name = "sorbet-flurry"
-  spec.version = Flurry::VERSION
-  spec.authors = ["Flurry contributors"]
+  spec.name = "pbt-sorbet"
+  spec.version = PbtSorbet::VERSION
+  spec.authors = ["pbt-sorbet contributors"]
   spec.summary = "Compile Sorbet types into pbt arbitraries."
-  spec.homepage = "https://github.com/wbeard/flurry"
+  spec.homepage = "https://github.com/wbeard/pbt-sorbet"
   spec.license = "MIT"
   spec.required_ruby_version = ">= 3.3"
   spec.files = Dir["lib/**/*.rb", "README.md", "CHANGELOG.md", "LICENSE.txt"]

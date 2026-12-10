@@ -11,7 +11,7 @@ Mark each finding `must-fix` or `nit`. Every behavioral claim cites `file:line`.
 - Test framework in `lib/`: grep `lib/` for `RSpec`, `Minitest`; `rake boundary` must pass.
 - pbt internals used: any `Pbt::` constant or method outside the public API (`Pbt.integer`, `string`, `array`,
   `tuple`, `fixed_hash`, `hash`, `one_of`, `constant`, `constant_from`, `float`, `symbol`, `boolean`).
-- sorbet-runtime internals (`T::Types::*`, `T::Private::*`) outside `lib/sorbet-flurry/sorbet_adapter.rb`.
+- sorbet-runtime internals (`T::Types::*`, `T::Private::*`) outside `lib/pbt-sorbet/sorbet_adapter.rb`.
 - Randomness in `lib/`: `rand`, `Random`, `SecureRandom`, `Time.now`; `send`, `instance_variable_get`,
   `const_get` on pbt objects.
 - `valid?` used where `recursively_valid?` is required.
@@ -34,5 +34,5 @@ Naming, comment wording, style that RuboCop already allows.
 - Review the head commit only; a later push invalidates the review.
 - When there are no must-fix findings, post the `agent-review` status on the exact head SHA:
   `gh api repos/{owner}/{repo}/statuses/$HEAD_SHA -f state=success -f context=agent-review -f description="no must-fix findings"`
-- The `agent-review` status is posted only with the reviewer app token (`GH_TOKEN` from the `flurry-reviewer` app); never post it with your own login.
+- The `agent-review` status is posted only with the reviewer app token (`GH_TOKEN` from the `pbt-sorbet-reviewer` app); never post it with your own login.
 - Never push commits. Never merge.

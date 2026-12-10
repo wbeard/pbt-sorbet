@@ -28,7 +28,7 @@ class NightlyReportTest < Minitest::Test
     assert_includes call, "--label nightly-failure"
     assert_includes call, "random_seeds"
     refute_includes call, "mutant_full"
-    assert_includes call, "FLURRY_TEST_SEED=555-<shard> FLURRY_TEST_RUNS=1000 bundle exec rake properties"
+    assert_includes call, "PBT_SORBET_TEST_SEED=555-<shard> PBT_SORBET_TEST_RUNS=1000 bundle exec rake properties"
     assert_includes call, "555-0 555-1"
     assert_includes call, "555-19"
     assert_includes call, "https://github.com/o/r/actions/runs/555"

@@ -1,7 +1,7 @@
 # typed: strict
 # frozen_string_literal: true
 
-module Flurry
+module PbtSorbet
   # Fewest struct levels a value of a type needs: a struct adds one on top of its required props, a union takes its
   # cheapest branch, a tuple/shape its tallest member, and nil, collections (empty) and leaves need none. Infinity
   # means no finite value exists (every way out recurses through required props). All heights start at infinity and

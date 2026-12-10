@@ -1,7 +1,7 @@
 # typed: strict
 # frozen_string_literal: true
 
-module Flurry
+module PbtSorbet
   class Error < StandardError; end
 
   class NoSigError < Error; end
@@ -28,7 +28,7 @@ module Flurry
     sig { returns(String) }
     attr_reader :label
 
-    # The class to `Flurry.register` when the untyped param sits in a class built from its `initialize` sig.
+    # The class to `PbtSorbet.register` when the untyped param sits in a class built from its `initialize` sig.
     sig { returns(T.untyped) }
     attr_reader :register
 
@@ -45,7 +45,7 @@ module Flurry
       fix = if param
               "pass `#{param}: <arbitrary>` or tighten the sig"
             elsif register
-              "register a generator with `Flurry.register(#{register})` or tighten the sig"
+              "register a generator with `PbtSorbet.register(#{register})` or tighten the sig"
             else
               "pass `types: { T.untyped => <arbitrary> }` or tighten the type"
             end

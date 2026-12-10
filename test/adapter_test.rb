@@ -3,7 +3,7 @@
 require "test_helper"
 
 class AdapterTest < Minitest::Test
-  A = Flurry::SorbetAdapter
+  A = PbtSorbet::SorbetAdapter
 
   class Point < T::Struct
     const :x, Integer
@@ -56,6 +56,6 @@ class AdapterTest < Minitest::Test
   end
 
   def test_coerce_rejects_garbage
-    assert_raises(Flurry::UnsupportedTypeError) { A.coerce("x") }
+    assert_raises(PbtSorbet::UnsupportedTypeError) { A.coerce("x") }
   end
 end

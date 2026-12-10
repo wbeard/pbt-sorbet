@@ -4,7 +4,7 @@ require "rubocop"
 
 module RuboCop
   module Cop
-    module Flurry
+    module PbtSorbet
       # Randomness must come from pbt.
       class NoRandomness < Base
         MSG = "Randomness comes from pbt; do not use `%<what>s`."

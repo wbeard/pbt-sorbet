@@ -3,12 +3,12 @@
 require "test_helper"
 
 class SigReaderPropertyTest < Minitest::Test
-  cover "Flurry::SigReader*"
+  cover "PbtSorbet::SigReader*"
 
-  Testing = Flurry::Testing
+  Testing = PbtSorbet::Testing
 
   def with_args(**opts, &)
-    arb = Testing.signed_method(**opts).bind { |m| Pbt.tuple(Pbt.constant(m), Flurry.args(m)) }
+    arb = Testing.signed_method(**opts).bind { |m| Pbt.tuple(Pbt.constant(m), PbtSorbet.args(m)) }
     Pbt.assert(**Testing.run_options) { Pbt.property(arb, &) }
   end
 
@@ -57,10 +57,10 @@ class SigReaderPropertyTest < Minitest::Test
 
   def test_rest_and_keyrest_are_generated
     seen = Set.new
-    arb = Testing.signed_method.bind { |m| Pbt.tuple(Pbt.constant(m), Flurry.args(m)) }
+    arb = Testing.signed_method.bind { |m| Pbt.tuple(Pbt.constant(m), PbtSorbet.args(m)) }
     Pbt.assert(**Testing.run_options, num_runs: 300) do
       Pbt.property(arb) do |meth, args|
-        sig = Flurry::SorbetAdapter.signature(meth)
+        sig = PbtSorbet::SorbetAdapter.signature(meth)
         seen << (sig.rest_type && args.positional.size > meth.owner.required_count + meth.owner.optional_count)
         seen << (sig.keyrest_type && args.keywords.size > sig.kwarg_types.size ? :kw : nil)
       end
@@ -72,7 +72,7 @@ class SigReaderPropertyTest < Minitest::Test
   # sorbet-runtime reads a Hash positional as keywords when the sig has `**keyrest` and optionals are omitted
   # (seed 105 found `opt p0: {a:, b:}, opt p1, opt p2, **p4` called with only p0), so the generator must not emit it.
   def hashy?(type)
-    case Flurry::SorbetAdapter.kind(Flurry::SorbetAdapter.coerce(type))
+    case PbtSorbet::SorbetAdapter.kind(PbtSorbet::SorbetAdapter.coerce(type))
     in [:hash | :shape, *] then true
     in [:union, branches] then branches.any? { |b| hashy?(b) }
     else false
@@ -83,7 +83,7 @@ class SigReaderPropertyTest < Minitest::Test
     check = lambda do |opts|
       Pbt.assert(**opts) do
         Pbt.property(Testing.signed_method) do |meth|
-          sig = Flurry::SorbetAdapter.signature(meth)
+          sig = PbtSorbet::SorbetAdapter.signature(meth)
           bad = sig.keyrest_type && sig.arg_types.any? { |_, type| hashy?(type) }
           raise "keyrest with Hash positional: #{sig.parameters}" if bad
         end
@@ -94,7 +94,7 @@ class SigReaderPropertyTest < Minitest::Test
   end
 
   def test_seed_105_regression
-    arb = Testing.signed_method.bind { |m| Pbt.tuple(Pbt.constant(m), Flurry.args(m)) }
+    arb = Testing.signed_method.bind { |m| Pbt.tuple(Pbt.constant(m), PbtSorbet.args(m)) }
     Pbt.assert(seed: 105, num_runs: 100) do
       Pbt.property(arb) { |meth, args| args.call(bound(meth)) }
     end
@@ -102,7 +102,7 @@ class SigReaderPropertyTest < Minitest::Test
 
   def test_both_omitted_and_present_optionals_occur
     seen = []
-    arb = Testing.signed_method(defaults: true).bind { |m| Pbt.tuple(Pbt.constant(m), Flurry.args(m)) }
+    arb = Testing.signed_method(defaults: true).bind { |m| Pbt.tuple(Pbt.constant(m), PbtSorbet.args(m)) }
     Pbt.assert(**Testing.run_options, num_runs: 200) do
       Pbt.property(arb) { |m, a| seen.concat(m.owner.optional_keywords.map { |k| a.keywords.key?(k) }) }
     end
