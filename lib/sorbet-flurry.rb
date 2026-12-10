@@ -4,3 +4,37 @@
 require "sorbet-runtime"
 require "pbt"
 require_relative "sorbet-flurry/version"
+require_relative "sorbet-flurry/errors"
+require_relative "sorbet-flurry/config"
+require_relative "sorbet-flurry/sorbet_adapter"
+require_relative "sorbet-flurry/scope"
+require_relative "sorbet-flurry/compiler"
+
+module Flurry
+  extend T::Sig
+
+  @config = T.let(Config.new, Config)
+
+  sig { returns(Config) }
+  def self.config = @config
+
+  sig { params(blk: T.nilable(T.proc.params(config: Config).void)).void }
+  def self.configure(&blk)
+    raise ArgumentError, "Flurry.configure needs a block" unless blk
+
+    yield(@config)
+  end
+
+  sig { void }
+  def self.reset!
+    @config = Config.new
+  end
+
+  # Config is snapshotted here, so later `configure` calls never change an arbitrary already built.
+  sig { params(type: T.untyped, types: T::Hash[T.untyped, T.untyped]).returns(T.untyped) }
+  def self.from(type, types: {})
+    snapshot = @config.dup.freeze
+    label = SorbetAdapter.coerce(type).name
+    Compiler.new(config: snapshot, scope: Scope.new(types: types), label: label).compile(type)
+  end
+end

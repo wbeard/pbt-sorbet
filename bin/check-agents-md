@@ -1,0 +1,22 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Runs every command in the fenced ```sh/bash blocks between AGENTS.md's "Commands" heading and the next heading,
+# so the documented commands cannot rot. Skipped: blank/comment lines, and any line in a block whose first line
+# is `# no-ci`, or that itself contains `# no-ci`.
+path = ARGV.fetch(0, File.expand_path("../AGENTS.md", __dir__))
+section = File.read(path)[/^## Commands\s*$(.*?)(?=^## )/m, 1] or abort "no Commands section in #{path}"
+
+commands = section.scan(/^```(?:sh|bash)\n(.*?)^```/m).flat_map do |(block)|
+  lines = block.lines.map(&:strip)
+  next [] if lines.first == "# no-ci"
+
+  lines.reject { |l| l.empty? || l.start_with?("#") || l.include?("# no-ci") }
+end
+
+abort "no commands found in #{path}" if commands.empty?
+failed = commands.reject do |cmd|
+  puts "$ #{cmd}"
+  system(cmd)
+end
+abort "failed:\n#{failed.join("\n")}" unless failed.empty?
