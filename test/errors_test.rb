@@ -3,6 +3,10 @@
 require "test_helper"
 
 class ErrorsTest < Minitest::Test
+  cover "PbtSorbet::Error*"
+  cover "PbtSorbet::NoSigError*"
+  cover "PbtSorbet::UnsupportedTypeError*"
+  cover "PbtSorbet::UntypedError*"
   def test_hierarchy
     [PbtSorbet::UntypedError, PbtSorbet::NoSigError, PbtSorbet::UnsupportedTypeError].each do |k|
       assert_operator k, :<, PbtSorbet::Error

@@ -177,6 +177,26 @@ jobs:
       - run: |
           ruby -e 'require "pbt-sorbet"; abort("test framework loaded") if defined?(RSpec) || defined?(Minitest); abort("PbtSorbet.from failed") unless PbtSorbet.from(Integer)'
 
+  mutant_changed:
+    # Non-gating (not in ci-ok needs): mutation-tests only the mutants on lines this PR touched. Survivors are advisory.
+    if: github.event_name == 'pull_request'
+    continue-on-error: true
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+      - env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git diff --quiet "origin/$BASE_REF" -- lib/ && { echo "no lib/ changes: skipping mutant"; exit 0; }
+          bundle exec mutant run --since "origin/$BASE_REF"
+
   ci-ok:
     if: always()
     needs: [lint, typecheck, boundary, unit, properties, package, shrink_quality, performance, agents_md, api_surface, examples, readme, properties_deep]
