@@ -3,11 +3,11 @@
 require "test_helper"
 require "yaml"
 
-class CiWorkflowTest < Minitest::Test
+class CiWorkflowTest < Minitest::Test # rubocop:disable Metrics/ClassLength
   WF = YAML.safe_load_file(File.expand_path("../.github/workflows/ci.yml", __dir__), aliases: true)
   JOBS = WF.fetch("jobs")
   CI_OK = JOBS.fetch("ci-ok")
-  SKIP_BASE_REF = %w[api_surface properties_deep].freeze
+  SKIP_BASE_REF = %w[api_surface properties_deep mutant_changed].freeze
 
   def test_ci_ok_needs_cover_every_gating_job
     assert_equal (JOBS.keys - %w[ci-ok mutant_changed]).sort, CI_OK.fetch("needs").sort
