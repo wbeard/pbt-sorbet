@@ -10,7 +10,7 @@ class CiWorkflowTest < Minitest::Test
   SKIP_BASE_REF = %w[api_surface properties_deep].freeze
 
   def test_ci_ok_needs_cover_every_gating_job
-    assert_equal (JOBS.keys - ["ci-ok", "mutant_changed"]).sort, CI_OK.fetch("needs").sort
+    assert_equal (JOBS.keys - %w[ci-ok mutant_changed]).sort, CI_OK.fetch("needs").sort
   end
 
   def test_ci_ok_runs_always
