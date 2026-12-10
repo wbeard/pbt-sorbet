@@ -1,5 +1,5 @@
 #!/bin/sh
-# Release verify: install VERSION from rubygems.org and run smoke.rb against the installed gem (no repo lib, no bundler).
+# Release verify: install exactly VERSION from rubygems.org and run smoke.rb against the installed gem (no repo lib, no bundler).
 # Usage: examples/verify.sh VERSION   (env VERIFY_TRIES / VERIFY_SLEEP override the 10 x 30 s index-lag retries)
 set -eu
 version=${1:?usage: verify.sh VERSION}
@@ -15,4 +15,6 @@ until gem install pbt-sorbet -v "$version" --no-document; do
   n=$((n + 1))
   sleep "$sleep_s"
 done
+# The installed spec must be exactly the requested version (betas: PbtSorbet::VERSION stays the base version).
+ruby -e 'v = Gem::Specification.find_by_name("pbt-sorbet", ARGV[0]).version.to_s; abort "installed #{v}, wanted #{ARGV[0]}" unless v == ARGV[0]' "$version"
 ruby smoke.rb

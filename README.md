@@ -11,6 +11,8 @@ Every `ruby` block below runs in CI (`bin/check-readme`) against the fixtures in
 gem "pbt-sorbet"
 ```
 
+Prereleases (`X.Y.Z.beta.N`, cut from a branch by the `release` workflow) install only with an explicit version: `gem install pbt-sorbet -v X.Y.Z.beta.N`.
+
 Runtime dependencies are exactly `pbt` and `sorbet-runtime`. Ruby 3.3 or newer.
 
 pbt version policy: pbt-sorbet supports `pbt >= 1.0, < 2` and uses only pbt's public API. CI runs the minimum and latest pbt; today both are 1.0.0.

@@ -15,6 +15,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pre-1.0, a bre
 
 ### Added
 
+- The `release` workflow run from a branch other than `main` publishes a prerelease `<VERSION>.beta.<run number>` and a GitHub prerelease; from `main` it releases as before. Publishing now uses `gem build`/`gem push` with OIDC, and `verify` checks the exact installed version.
 - `PbtSorbet::Testing.recursive_class`; `recursive_struct` also generates `T::Hash[Self, Integer]` fields.
 
 ## [0.1.0] - 2026-12-09

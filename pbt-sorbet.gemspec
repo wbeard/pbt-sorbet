@@ -4,7 +4,8 @@ require_relative "lib/pbt-sorbet/version"
 
 Gem::Specification.new do |spec|
   spec.name = "pbt-sorbet"
-  spec.version = PbtSorbet::VERSION
+  # Build-time only: the release workflow sets this for betas (never read in lib/; PbtSorbet::VERSION stays the base).
+  spec.version = ENV.fetch("PBT_SORBET_GEM_VERSION", PbtSorbet::VERSION)
   spec.authors = ["pbt-sorbet contributors"]
   spec.summary = "Compile Sorbet types into pbt arbitraries."
   spec.homepage = "https://github.com/wbeard/pbt-sorbet"
