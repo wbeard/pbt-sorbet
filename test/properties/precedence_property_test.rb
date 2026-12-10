@@ -5,12 +5,12 @@ require_relative "../support/fixtures"
 
 # Precedence: scoped `types:`, then registry, then inference, at any depth.
 class PrecedencePropertyTest < Minitest::Test # rubocop:disable Metrics/ClassLength -- oracle helpers beside the property
-  cover "Flurry::Scope*"
-  cover "Flurry::Registry*"
-  cover "Flurry::Compiler*"
+  cover "PbtSorbet::Scope*"
+  cover "PbtSorbet::Registry*"
+  cover "PbtSorbet::Compiler*"
 
-  Testing = Flurry::Testing
-  Adapter = Flurry::SorbetAdapter
+  Testing = PbtSorbet::Testing
+  Adapter = PbtSorbet::SorbetAdapter
   BOOKKEEPING = { Integer => [7_000_001, 7_000_002], Float => [4.2e-300, 4.3e-300],
                   Symbol => %I[\x01scoped \x01registry] }.freeze
 
@@ -118,12 +118,12 @@ class PrecedencePropertyTest < Minitest::Test # rubocop:disable Metrics/ClassLen
   end
 
   def build(type, scoped, registered, swap: false)
-    registry = Flurry::Registry.new
+    registry = PbtSorbet::Registry.new
     registered.each { |t| registry.register(t) { Pbt.constant(sentinel(t, swap ? :scoped : :registry)) } }
     types = scoped.to_h { |t| [t, Pbt.constant(sentinel(t, swap ? :registry : :scoped))] }
-    Flurry::Compiler.new(config: Flurry::Config.new,
-                         scope: Flurry::Scope.new(types: types,
-                                                  registry: registry)).compile(type)
+    PbtSorbet::Compiler.new(config: PbtSorbet::Config.new,
+                            scope: PbtSorbet::Scope.new(types: types,
+                                                        registry: registry)).compile(type)
   end
 
   def check(type, scoped, registered, **)

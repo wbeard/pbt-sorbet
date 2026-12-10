@@ -4,27 +4,27 @@ require "test_helper"
 require "support/fixtures"
 
 class CompilerCompositeTest < Minitest::Test
-  cover "Flurry::Compiler*"
+  cover "PbtSorbet::Compiler*"
 
-  def teardown = Flurry.reset!
+  def teardown = PbtSorbet.reset!
 
-  def assert_all_valid(type, arb = Flurry.from(type))
+  def assert_all_valid(type, arb = PbtSorbet.from(type))
     t = T::Utils.coerce(type)
     Pbt.assert(seed: 1, num_runs: 200) do
       Pbt.property(arb) do |v|
-        raise "#{v.inspect} invalid for #{type}" unless Flurry::SorbetAdapter.recursively_valid?(t, v)
+        raise "#{v.inspect} invalid for #{type}" unless PbtSorbet::SorbetAdapter.recursively_valid?(t, v)
       end
     end
   end
 
   def minimal(type, seed)
-    Pbt.check(seed: seed, num_runs: 20) { Pbt.property(Flurry.from(type)) { |_| raise "always" } }.counterexample
+    Pbt.check(seed: seed, num_runs: 20) { Pbt.property(PbtSorbet.from(type)) { |_| raise "always" } }.counterexample
   end
 
   def test_struct_builds_instances_with_valid_props
     [LineItem, Cart].each { |k| assert_all_valid(k) }
     Pbt.assert(seed: 1, num_runs: 200) do
-      Pbt.property(Flurry.from(LineItem)) { |v| raise "not LineItem" unless v.is_a?(LineItem) }
+      Pbt.property(PbtSorbet.from(LineItem)) { |v| raise "not LineItem" unless v.is_a?(LineItem) }
     end
   end
 
@@ -35,9 +35,9 @@ class CompilerCompositeTest < Minitest::Test
 
   def test_array_respects_array_max
     [[10, nil], [3, 3]].each do |limit, cfg|
-      Flurry.configure { |c| c.array_max = cfg } if cfg
+      PbtSorbet.configure { |c| c.array_max = cfg } if cfg
       Pbt.assert(seed: 1, num_runs: 100) do
-        Pbt.property(Flurry.from(T::Array[Integer])) { |a| raise "#{a.size} > #{limit}" if a.size > limit }
+        Pbt.property(PbtSorbet.from(T::Array[Integer])) { |a| raise "#{a.size} > #{limit}" if a.size > limit }
       end
     end
   end
@@ -56,7 +56,7 @@ class CompilerCompositeTest < Minitest::Test
   end
 
   def test_single_branch_union_returns_branch_arbitrary
-    compiler = Flurry::Compiler.new(config: Flurry.config.dup.freeze, scope: Flurry::Scope.new(types: {}))
+    compiler = PbtSorbet::Compiler.new(config: PbtSorbet.config.dup.freeze, scope: PbtSorbet::Scope.new(types: {}))
     arb = compiler.send(:union, [T::Utils.coerce(Integer)], path: [], depth: 0)
     Pbt.assert(seed: 1, num_runs: 50) { Pbt.property(arb) { |v| raise "not Integer" unless v.is_a?(Integer) } }
   end

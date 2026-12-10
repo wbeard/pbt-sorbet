@@ -2,7 +2,7 @@
 # frozen_string_literal: true
 
 # bin/merge-pr <number>: the only way agents merge (adds the PR to the merge queue)
-REVIEWER_LOGIN = "flurry-reviewer[bot]"
+REVIEWER_LOGIN = "pbt-sorbet-reviewer[bot]"
 
 require "json"
 require "open3"

@@ -1,7 +1,7 @@
 # typed: strict
 # frozen_string_literal: true
 
-module Flurry
+module PbtSorbet
   class Compiler # rubocop:disable Metrics/ClassLength -- recursion handling lives beside the arms it guards
     extend T::Sig
 
@@ -124,7 +124,7 @@ module Flurry
     end
 
     # Thunk compiling `type` on demand under the struct stack as it is now, memoized per type, depth and stack.
-    # Also queued so every thunk is expanded once at build, surfacing untyped/unsupported types from Flurry.from.
+    # Also queued so every thunk is expanded once at build, surfacing untyped/unsupported types from PbtSorbet.from.
     T::Sig::WithoutRuntime.sig { params(type: T.untyped, path: PATH, depth: Integer).returns(T.proc.returns(T.untyped)) }
     def lazily(type, path, depth)
       stack = @in_progress.dup
@@ -154,7 +154,7 @@ module Flurry
       raise UnsupportedTypeError.new(
         "recursive type #{name} has no terminating branch (nil or empty collection)#{at_path(path)}\n  " \
         "fix: make a branch T.nilable or a collection, or give #{name} a generator with " \
-        "`Flurry.register(#{name})` or `types: { #{name} => <arbitrary> }`", path: path
+        "`PbtSorbet.register(#{name})` or `types: { #{name} => <arbitrary> }`", path: path
       )
     end
 
@@ -164,7 +164,8 @@ module Flurry
 
       raise UnsupportedTypeError.new(
         "can't generate abstract class #{klass.name || klass.inspect}#{at_path(path)}\n  " \
-        "fix: register a generator with `Flurry.register(#{klass.name || klass.inspect})` or pass `types:`", path: path
+        "fix: register a generator with `PbtSorbet.register(#{klass.name || klass.inspect})` or pass `types:`",
+        path: path
       )
     end
 
@@ -205,7 +206,7 @@ module Flurry
     T::Sig::WithoutRuntime.sig { params(klass: T.untyped, path: PATH).returns(T.noreturn) }
     def no_initialize_sig(klass, path)
       raise UnsupportedTypeError.new(
-        "no sig for #{klass}#initialize; register a generator with Flurry.register(#{klass})#{at_path(path)}",
+        "no sig for #{klass}#initialize; register a generator with PbtSorbet.register(#{klass})#{at_path(path)}",
         path: path
       )
     end

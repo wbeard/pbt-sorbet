@@ -2,7 +2,7 @@
 
 # rubocop:disable Naming/MethodParameterName -- terse fixtures
 
-require "sorbet-flurry/testing"
+require "pbt-sorbet/testing"
 require_relative "fixtures"
 
 # Methods with sigs for the SigReader tests.

@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
 # Version-matrix gemfile (min sorbet-runtime). Runtime deps only plus what `rake test` loads, so old
-# sorbet-runtime pins do not clash with sorbet/tapioca. FLURRY_PBT=min pins pbt to its minimum.
+# sorbet-runtime pins do not clash with sorbet/tapioca. PBT_SORBET_PBT=min pins pbt to its minimum.
 source "https://rubygems.org"
 
-gem "pbt", "= 1.0.0" if ENV["FLURRY_PBT"] == "min"
-gem "sorbet-flurry", path: ".."
+gem "pbt", "= 1.0.0" if ENV["PBT_SORBET_PBT"] == "min"
+gem "pbt-sorbet", path: ".."
 gem "sorbet-runtime", "= 0.5.9767"
 
 gem "minitest"

@@ -4,14 +4,14 @@ require "test_helper"
 
 class ErrorsTest < Minitest::Test
   def test_hierarchy
-    [Flurry::UntypedError, Flurry::NoSigError, Flurry::UnsupportedTypeError].each do |k|
-      assert_operator k, :<, Flurry::Error
+    [PbtSorbet::UntypedError, PbtSorbet::NoSigError, PbtSorbet::UnsupportedTypeError].each do |k|
+      assert_operator k, :<, PbtSorbet::Error
     end
-    assert_operator Flurry::Error, :<, StandardError
+    assert_operator PbtSorbet::Error, :<, StandardError
   end
 
   def test_untyped_message_for_args
-    e = Flurry::UntypedError.new(%i[payload values], label: "Pricing.cart_from_json(payload)", param: :payload)
+    e = PbtSorbet::UntypedError.new(%i[payload values], label: "Pricing.cart_from_json(payload)", param: :payload)
     assert_equal <<~MSG.chomp, e.message
       can't generate Pricing.cart_from_json(payload)
         at path: payload → values → T.untyped
@@ -21,7 +21,7 @@ class ErrorsTest < Minitest::Test
   end
 
   def test_untyped_message_for_from
-    e = assert_raises(Flurry::UntypedError) { Flurry.from(T::Array[T.untyped]) }
+    e = assert_raises(PbtSorbet::UntypedError) { PbtSorbet.from(T::Array[T.untyped]) }
     assert_equal <<~MSG.chomp, e.message
       can't generate T::Array[T.untyped]
         at path: element → T.untyped

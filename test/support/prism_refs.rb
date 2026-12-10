@@ -2,7 +2,7 @@
 
 require "prism"
 
-module Flurry
+module PbtSorbet
   module Testing
     # Collects constant references from a Prism parse result, for the boundary test.
     module PrismRefs

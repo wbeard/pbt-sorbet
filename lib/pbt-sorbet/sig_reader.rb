@@ -1,8 +1,8 @@
 # typed: strict
 # frozen_string_literal: true
 
-module Flurry
-  # Method -> arbitrary of Flurry::Args, read from the method's sig.
+module PbtSorbet
+  # Method -> arbitrary of PbtSorbet::Args, read from the method's sig.
   class SigReader # rubocop:disable Metrics/ClassLength -- one reader for every parameter kind
     extend T::Sig
 

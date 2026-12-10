@@ -6,13 +6,13 @@ require "support/recursive_fixtures"
 require "support/shrink_bench"
 
 class CompilerRecursionTest < Minitest::Test # rubocop:disable Metrics/ClassLength
-  cover "Flurry::Compiler*"
+  cover "PbtSorbet::Compiler*"
 
   include ShrinkBench::Assertions
 
-  Testing = Flurry::Testing
+  Testing = PbtSorbet::Testing
 
-  def teardown = Flurry.reset!
+  def teardown = PbtSorbet.reset!
 
   # Counts Node.new calls while enabled (generation builds nodes in `map`).
   module NodeCounter
@@ -40,16 +40,16 @@ class CompilerRecursionTest < Minitest::Test # rubocop:disable Metrics/ClassLeng
   def nodes(node) = node.nil? ? 0 : 1 + nodes(node.left) + nodes(node.right)
 
   def draws(type, count: 100)
-    arb = Flurry.from(type)
+    arb = PbtSorbet.from(type)
     (1..count).map { |seed| arb.generate(Random.new(seed)) }
   end
 
   def test_generated_recursive_structs_have_depth_at_most_max_depth
     arb = Pbt.tuple(Testing.recursive_struct(max_fields: 3), Pbt.integer(min: 1, max: 5)).bind do |klass, max_depth|
-      config = Flurry::Config.new
+      config = PbtSorbet::Config.new
       config.max_depth = max_depth
       config.array_max = 2
-      compiler = Flurry::Compiler.new(config: config, scope: Flurry::Scope.new)
+      compiler = PbtSorbet::Compiler.new(config: config, scope: PbtSorbet::Scope.new)
       Pbt.tuple(Pbt.constant(max_depth), Timeout.timeout(5) { compiler.compile(klass) })
     end
     Pbt.assert(**Testing.run_options) do
@@ -62,23 +62,23 @@ class CompilerRecursionTest < Minitest::Test # rubocop:disable Metrics/ClassLeng
   def test_untyped_error_path_equals_insertion_path
     Pbt.assert(**Testing.run_options) do
       Pbt.property(Testing.with_untyped(Testing.sorbet_type(max_depth: 3))) do |type, path|
-        error = assert_raises(Flurry::UntypedError) { Flurry.from(type) }
+        error = assert_raises(PbtSorbet::UntypedError) { PbtSorbet.from(type) }
         raise "path #{error.path.inspect} != #{path.inspect} for #{type}" unless error.path == path
       end
     end
   end
 
   def test_untyped_error_paths
-    error = assert_raises(Flurry::UntypedError) { Flurry.from(T::Hash[String, T.untyped]) }
+    error = assert_raises(PbtSorbet::UntypedError) { PbtSorbet.from(T::Hash[String, T.untyped]) }
     assert_includes error.message, "at path: values → T.untyped"
-    error = assert_raises(Flurry::UntypedError) { Flurry.from(T.nilable(T.untyped)) }
+    error = assert_raises(PbtSorbet::UntypedError) { PbtSorbet.from(T.nilable(T.untyped)) }
     assert_equal %i[branch], error.path
     assert_includes error.message, "branch → T.untyped"
   end
 
   def test_binary_tree_generation_is_bounded_at_max_depth_4 # rubocop:disable Naming/VariableNumber
-    Flurry.configure { |c| c.max_depth = 4 }
-    arb = Flurry.from(Node)
+    PbtSorbet.configure { |c| c.max_depth = 4 }
+    arb = PbtSorbet.from(Node)
     t0 = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     sizes = (1..100).map { |seed| nodes(arb.generate(Random.new(seed))) }
     elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - t0
@@ -87,7 +87,7 @@ class CompilerRecursionTest < Minitest::Test # rubocop:disable Metrics/ClassLeng
   end
 
   def test_binary_tree_materializes_only_chosen_branches
-    arb = Flurry.from(Node)
+    arb = PbtSorbet.from(Node)
     (1..100).each do |seed|
       NodeCounter.count = 0
       NodeCounter.on = true
@@ -104,28 +104,28 @@ class CompilerRecursionTest < Minitest::Test # rubocop:disable Metrics/ClassLeng
   end
 
   def test_depth_zero_branch_is_constant_nil
-    Flurry.configure { |c| c.max_depth = 1 }
+    PbtSorbet.configure { |c| c.max_depth = 1 }
     assert(draws(Node).all? { |n| n.left.nil? && n.right.nil? })
   end
 
   def test_array_recursion_past_max_depth_is_empty_constant
     [Rose, SetNode, Tree].each do |type|
-      Flurry.configure { |c| c.max_depth = 3 }
+      PbtSorbet.configure { |c| c.max_depth = 3 }
       assert(draws(type).all? { |v| nesting(v) <= 3 }, type.name)
-      Flurry.configure { |c| c.max_depth = 1 }
+      PbtSorbet.configure { |c| c.max_depth = 1 }
       assert(draws(type).all? { |v| nesting(v) == 1 }, type.name)
       assert(draws(type).all? { |v| v.public_send(type.props.keys.first).empty? }, type.name) unless type == Node
     end
   end
 
   def test_recursive_without_terminating_branch_raises
-    error = assert_raises(Flurry::UnsupportedTypeError) { Flurry.from(Bad) }
+    error = assert_raises(PbtSorbet::UnsupportedTypeError) { PbtSorbet.from(Bad) }
     assert error.message.start_with?("recursive type Bad has no terminating branch (nil or empty collection)")
     assert_includes error.message, "at path: next"
   end
 
   def test_mutual_recursion_terminates_and_is_bounded
-    Flurry.configure { |c| c.max_depth = 4 }
+    PbtSorbet.configure { |c| c.max_depth = 4 }
     values = draws(A)
     assert(values.all? { |v| nesting(v) <= 4 })
     assert(values.any? { |v| nesting(v) > 1 })
@@ -135,12 +135,12 @@ class CompilerRecursionTest < Minitest::Test # rubocop:disable Metrics/ClassLeng
   def test_mutual_recursion_through_required_edges_generates_bounded_values
     [NestA, NestB, MutOrder, MutItem, T::Array[NestA], T::Array[MutOrder]].each do |type|
       MAX_DEPTHS.each do |max|
-        Flurry.configure { |c| c.max_depth = max }
+        PbtSorbet.configure { |c| c.max_depth = max }
         values = draws(type)
         assert(values.all? { |v| nesting(v) <= max }, "#{type} max_depth #{max}")
         assert(values.all? { |v| T::Utils.coerce(type).recursively_valid?(v) }, "#{type} invalid value")
       end
-      Flurry.configure { |c| c.max_depth = 4 }
+      PbtSorbet.configure { |c| c.max_depth = 4 }
       assert(draws(type).any? { |v| nesting(v) >= 3 }, "#{type} never nests")
     end
   end
@@ -194,8 +194,8 @@ class CompilerRecursionTest < Minitest::Test # rubocop:disable Metrics/ClassLeng
     arb = Pbt.tuple(struct_graph, Pbt.integer(min: 3, max: 5))
     Pbt.assert(**Testing.run_options) do
       Pbt.property(arb) do |graph, max|
-        Flurry.configure { |c| c.max_depth = max }
-        Flurry.configure { |c| c.array_max = 2 }
+        PbtSorbet.configure { |c| c.max_depth = max }
+        PbtSorbet.configure { |c| c.array_max = 2 }
         root = build_graph(graph).first
         if reachable(graph).subset?(finishing(graph))
           check_bounded(root, max + graph.size - 1)
@@ -208,7 +208,7 @@ class CompilerRecursionTest < Minitest::Test # rubocop:disable Metrics/ClassLeng
 
   # Non-recursive structs attached past max_depth keep their own levels (at most one per other struct).
   def check_bounded(root, limit)
-    arb = Flurry.from(root)
+    arb = PbtSorbet.from(root)
     (1..5).each do |seed|
       v = arb.generate(Random.new(seed))
       raise "nesting #{nesting(v)} > #{limit}" if nesting(v) > limit
@@ -217,25 +217,25 @@ class CompilerRecursionTest < Minitest::Test # rubocop:disable Metrics/ClassLeng
   end
 
   def raises_unsupported?(root)
-    Flurry.from(root)
+    PbtSorbet.from(root)
     false
-  rescue Flurry::UnsupportedTypeError
+  rescue PbtSorbet::UnsupportedTypeError
     true
   end
 
   def test_required_cycle_through_a_tuple_has_no_terminator
-    error = assert_raises(Flurry::UnsupportedTypeError) { Flurry.from(TupBad) }
+    error = assert_raises(PbtSorbet::UnsupportedTypeError) { PbtSorbet.from(TupBad) }
     assert error.message.start_with?("recursive type TupBad has no terminating branch"), error.message
   end
 
   def test_no_terminator_error_names_the_fix
-    error = assert_raises(Flurry::UnsupportedTypeError) { Flurry.from(Bad) }
+    error = assert_raises(PbtSorbet::UnsupportedTypeError) { PbtSorbet.from(Bad) }
     assert_includes error.message, "fix: make a branch T.nilable or a collection, or give Bad a generator with " \
-                                   "`Flurry.register(Bad)` or `types: { Bad => <arbitrary> }`"
+                                   "`PbtSorbet.register(Bad)` or `types: { Bad => <arbitrary> }`"
   end
 
   def test_untyped_behind_recursion_raises_at_build_with_path
-    error = assert_raises(Flurry::UntypedError) { Flurry.from(A2) }
+    error = assert_raises(PbtSorbet::UntypedError) { PbtSorbet.from(A2) }
     assert_equal %i[b branch x], error.path
   end
 

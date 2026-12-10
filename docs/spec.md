@@ -1,3 +1,5 @@
+> Renamed: this library is now pbt-sorbet (module `PbtSorbet`); the text below still says Flurry / `sorbet-flurry`.
+
 # Flurry: Design Spec
 
 Dec 8, 2026 · @William Beard

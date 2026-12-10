@@ -19,11 +19,11 @@ class PerformanceTest < Minitest::Test
   CART_BUDGET_MS = 60.0
   UNION_BUDGET_MS = 5.0
 
-  def setup = Flurry.reset!
-  def teardown = Flurry.reset!
+  def setup = PbtSorbet.reset!
+  def teardown = PbtSorbet.reset!
 
   def median_draw_ms(type, draws: 100)
-    arb = Flurry.from(type)
+    arb = PbtSorbet.from(type)
     time = lambda do
       t0 = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       Pbt.assert(seed: 1, num_runs: draws) { Pbt.property(arb) { |_| nil } }
@@ -34,7 +34,7 @@ class PerformanceTest < Minitest::Test
   end
 
   def test_large_cart_generation_under_budget
-    Flurry.configure { |c| c.array_max = 50 }
+    PbtSorbet.configure { |c| c.array_max = 50 }
     ms = median_draw_ms(T::Array[Cart])
     assert_operator ms, :<, CART_BUDGET_MS, "median #{ms.round(2)} ms per draw"
   end
@@ -45,9 +45,9 @@ class PerformanceTest < Minitest::Test
   end
 
   def test_shrink_of_large_array_completes_within_10000_steps
-    Flurry.configure { |c| c.array_max = 200 }
+    PbtSorbet.configure { |c| c.array_max = 200 }
     details = Pbt.check(seed: 1, num_runs: 100) do
-      Pbt.property(Flurry.from(T::Array[Integer])) { |a| raise "too big" if a.size > 100 }
+      Pbt.property(PbtSorbet.from(T::Array[Integer])) { |a| raise "too big" if a.size > 100 }
     end
     assert details.failed
     assert_equal 101, details.counterexample.size

@@ -25,16 +25,16 @@ class ApiSurfaceTest < Minitest::Test
 
   def test_snapshot_lists_public_api
     %w[from args valid_return? register json configure reset!].each do |m|
-      assert_match(/^Flurry\.#{Regexp.escape(m)}\(/, SNAPSHOT)
+      assert_match(/^PbtSorbet\.#{Regexp.escape(m)}\(/, SNAPSHOT)
     end
     %w[Args Config Error NoSigError UnsupportedTypeError UntypedError].each do |c|
-      assert_match(/^class Flurry::#{c}\b/, SNAPSHOT)
+      assert_match(/^class PbtSorbet::#{c}\b/, SNAPSHOT)
     end
   end
 
   def test_testing_is_marked_and_internals_are_absent
-    assert_match(/^module Flurry::Testing \(testing\)$/, SNAPSHOT)
-    %w[Compiler SigReader Scope Registry SorbetAdapter Omit].each { |c| refute_match(/Flurry::#{c}\b/, SNAPSHOT) }
+    assert_match(/^module PbtSorbet::Testing \(testing\)$/, SNAPSHOT)
+    %w[Compiler SigReader Scope Registry SorbetAdapter Omit].each { |c| refute_match(/PbtSorbet::#{c}\b/, SNAPSHOT) }
   end
 
   def test_removal_with_patch_bump_fails
@@ -50,7 +50,7 @@ class ApiSurfaceTest < Minitest::Test
   end
 
   def test_removal_with_minor_bump_passes_before_one
-    assert_operator Gem::Version.new(Flurry::VERSION), :<, Gem::Version.new("1.0")
+    assert_operator Gem::Version.new(PbtSorbet::VERSION), :<, Gem::Version.new("1.0")
     assert_equal 0, diff_status("a\nb\n", "a\n", "minor")
   end
 

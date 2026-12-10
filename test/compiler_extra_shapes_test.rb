@@ -3,19 +3,19 @@
 require "test_helper"
 
 class CompilerExtraShapesTest < Minitest::Test
-  cover "Flurry::Compiler*"
+  cover "PbtSorbet::Compiler*"
 
-  def teardown = Flurry.reset!
+  def teardown = PbtSorbet.reset!
 
   def minimal(type, &holds)
     holds ||= ->(_) { false }
     Pbt.check(seed: 1, num_runs: 100) do
-      Pbt.property(Flurry.from(type)) { |v| raise "failed" unless holds.call(v) }
+      Pbt.property(PbtSorbet.from(type)) { |v| raise "failed" unless holds.call(v) }
     end.counterexample
   end
 
   def assert_all(type, &check)
-    Pbt.assert(seed: 1, num_runs: 200) { Pbt.property(Flurry.from(type), &check) }
+    Pbt.assert(seed: 1, num_runs: 200) { Pbt.property(PbtSorbet.from(type), &check) }
   end
 
   def test_set_values_are_sets_within_array_max

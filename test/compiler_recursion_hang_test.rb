@@ -5,9 +5,9 @@ require "timeout"
 
 # A hang here means the termination analysis called a type finite that the compiler cannot cut.
 class CompilerRecursionHangTest < Minitest::Test
-  cover "Flurry::Compiler*"
+  cover "PbtSorbet::Compiler*"
 
-  Testing = Flurry::Testing
+  Testing = PbtSorbet::Testing
 
   class KwNode
     extend T::Sig
@@ -42,11 +42,11 @@ class CompilerRecursionHangTest < Minitest::Test
     def initialize(_arg); end
   end
 
-  def teardown = Flurry.reset!
+  def teardown = PbtSorbet.reset!
 
   def draws(type, count: 30)
     Timeout.timeout(5) do
-      arb = Flurry.from(type)
+      arb = PbtSorbet.from(type)
       (1..count).map { |seed| arb.generate(Random.new(seed)) }
     end
   end
@@ -68,7 +68,7 @@ class CompilerRecursionHangTest < Minitest::Test
     shape = Class.new(T::Struct)
     shape.const :s, T::Utils.coerce({ a: shape })
     [t1, shape].each do |k|
-      error = Timeout.timeout(5) { assert_raises(Flurry::UnsupportedTypeError) { Flurry.from(k) } }
+      error = Timeout.timeout(5) { assert_raises(PbtSorbet::UnsupportedTypeError) { PbtSorbet.from(k) } }
       assert_includes error.message, "no terminating branch"
     end
   end
@@ -80,7 +80,7 @@ class CompilerRecursionHangTest < Minitest::Test
   end
 
   def test_unbuildable_classes_have_infinite_height
-    heights = Flurry::Heights.new(Flurry::Scope.new)
+    heights = PbtSorbet::Heights.new(PbtSorbet::Scope.new)
     assert_equal Float::INFINITY, heights.of(Abstract)
     assert_equal Float::INFINITY, heights.of(NoSig)
   end
@@ -91,8 +91,8 @@ class CompilerRecursionHangTest < Minitest::Test
     Pbt.assert(**Testing.run_options) do
       Pbt.property(Pbt.tuple(Testing.recursive_class(max_fields: 3), Pbt.integer(min: 1, max: 4))) do |klass, depth|
         Timeout.timeout(5) do
-          Flurry.configure { _1.max_depth = depth }
-          values = Flurry.from(klass).then { |a| (1..5).map { |s| a.generate(Random.new(s)) } }
+          PbtSorbet.configure { _1.max_depth = depth }
+          values = PbtSorbet.from(klass).then { |a| (1..5).map { |s| a.generate(Random.new(s)) } }
           values.each { |v| raise "nesting #{chain(v)} > #{depth}" if chain(v) > depth }
         end
       end

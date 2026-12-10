@@ -24,9 +24,9 @@ Metrics/MethodLength:
 Layout/LineLength:
   Max: 120
 
-Flurry/NoRandomness:
+PbtSorbet/NoRandomness:
   Include: ["lib/**/*.rb"]
-Flurry/NoPbtMetaprogramming:
+PbtSorbet/NoPbtMetaprogramming:
   Include: ["lib/**/*.rb"]
 
 Style/StringLiterals:
@@ -42,6 +42,6 @@ Style/OneClassPerFile:
 Gemspec/DevelopmentDependencies:
   Enabled: false
 Naming/FileName:
-  Exclude: ["lib/sorbet-flurry.rb"]
+  Exclude: ["lib/pbt-sorbet.rb"]
 Metrics/AbcSize:
   Exclude: ["test/**/*", "examples/**/*"]

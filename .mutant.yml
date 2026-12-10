@@ -5,20 +5,20 @@ includes:
   - lib
   - test
 requires:
-  - sorbet-flurry
+  - pbt-sorbet
 matcher:
   subjects:
-    - Flurry::Compiler*
-    - Flurry::SigReader*
-    - Flurry::Registry*
-    - Flurry::Scope*
+    - PbtSorbet::Compiler*
+    - PbtSorbet::SigReader*
+    - PbtSorbet::Registry*
+    - PbtSorbet::Scope*
 mutation:
   timeout: 10.0
   ignore_patterns:
     # Equivalent: T.let type arguments are only read by `srb tc`, and the runtime never checks them.
     - 'send{selector=let}'
 
-# TRACKED DEBT: 71 mutants of Flurry::Compiler survive (choose 4, collection 1, compile 10, exhausted? 3, item 2,
+# TRACKED DEBT: 71 mutants of PbtSorbet::Compiler survive (choose 4, collection 1, compile 10, exhausted? 3, item 2,
 # lazily 11, parts 10, recursive? 8, simple 1, struct 3, struct_props 6, union 9, without_recursing 3), so
 # `mutant_full` and `mutant_changed` are EXPECTED RED until they are killed or ignored individually, so both are
 # non-gating (not in ci-ok `needs` / nightly `report` needs). Almost all are equivalent:

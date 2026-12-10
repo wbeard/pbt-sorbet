@@ -14,7 +14,7 @@ class ShrinkCasesTest < Minitest::Test
 
   def test_float_never_nan_or_infinite_by_default
     Pbt.assert(seed: 1, num_runs: ShrinkBench::NUM_RUNS) do
-      Pbt.property(Flurry.from(Float)) { |v| raise "non-finite #{v}" unless v.finite? }
+      Pbt.property(PbtSorbet.from(Float)) { |v| raise "non-finite #{v}" unless v.finite? }
     end
   end
 

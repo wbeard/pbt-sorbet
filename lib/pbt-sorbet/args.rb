@@ -1,7 +1,7 @@
 # typed: false
 # frozen_string_literal: true
 
-module Flurry
+module PbtSorbet
   # One generated call: receiver (nil for bound methods), positional and keyword arguments.
   Args = Data.define(:receiver, :positional, :keywords) do
     def call(meth)

@@ -1,7 +1,7 @@
 # typed: strict
 # frozen_string_literal: true
 
-module Flurry
+module PbtSorbet
   class Config
     extend T::Sig
 

@@ -1,7 +1,7 @@
 # typed: true
 # frozen_string_literal: true
 
-module Flurry
+module PbtSorbet
   module Testing
     # Fixed structs/enums that `Testing.sorbet_type` draws from; test/support/fixtures.rb aliases them at top level.
     module Fixtures

@@ -1,7 +1,7 @@
 # typed: strict
 # frozen_string_literal: true
 
-module Flurry
+module PbtSorbet
   # The only file that touches sorbet-runtime type internals.
   module SorbetAdapter
     extend T::Sig
@@ -72,7 +72,7 @@ module Flurry
                     return_type: sig.return_type, parameters: sig.parameters)
     end
 
-    # A block parameter whose type is not nilable: every call must pass a block, which Flurry cannot generate.
+    # A block parameter whose type is not nilable: every call must pass a block, which pbt-sorbet cannot generate.
     T::Sig::WithoutRuntime.sig { params(sig: Signature).returns(T::Boolean) }
     def self.required_block?(sig)
       type = sig.block_type

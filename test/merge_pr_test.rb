@@ -10,7 +10,7 @@ class MergePrTest < Minitest::Test
   SHA = "abc1234def"
   GOOD_PR = { "number" => 7, "isDraft" => false, "headRefOid" => SHA, "labels" => [],
               "statusCheckRollup" => [{ "name" => "ci-ok", "conclusion" => "SUCCESS" }] }.freeze
-  BOT = "flurry-reviewer[bot]"
+  BOT = "pbt-sorbet-reviewer[bot]"
 
   def status(state, login = BOT)
     { "context" => "agent-review", "state" => state, "creator" => { "login" => login } }

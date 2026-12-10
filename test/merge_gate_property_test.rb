@@ -4,8 +4,8 @@ require "test_helper"
 require_relative "../bin/lib/merge_gate"
 
 class MergeGatePropertyTest < Minitest::Test
-  REVIEWER = "flurry-reviewer[bot]"
-  SEED = ENV.fetch("FLURRY_TEST_SEED", nil)&.to_i
+  REVIEWER = "pbt-sorbet-reviewer[bot]"
+  SEED = ENV.fetch("PBT_SORBET_TEST_SEED", nil)&.to_i
   OPTS = SEED ? { seed: SEED } : {}.freeze
 
   # Weighted by repetition so most PRs are green and most status histories are mixed agent-reviews;
@@ -15,7 +15,7 @@ class MergeGatePropertyTest < Minitest::Test
   CONCLUSIONS = %w[SUCCESS FAILURE CANCELLED SKIPPED].freeze
   CONTEXTS = ((["agent-review"] * 6) + %w[ci/other agent-review2]).freeze
   STATES = ((["success"] * 4) + %w[failure pending error]).freeze
-  LOGINS = (([REVIEWER] * 3) + %w[williambeard someone flurry-reviewer]).freeze
+  LOGINS = (([REVIEWER] * 3) + %w[williambeard someone pbt-sorbet-reviewer]).freeze
 
   def pr_arb
     ci = Pbt.constant_from(*((["SUCCESS"] * 8) + %w[FAILURE SKIPPED]))

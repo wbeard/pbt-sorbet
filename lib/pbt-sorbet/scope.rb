@@ -1,7 +1,7 @@
 # typed: strict
 # frozen_string_literal: true
 
-module Flurry
+module PbtSorbet
   # Overrides in force, in precedence order: scoped `types:`, then the registry, else nil (infer).
   class Scope
     extend T::Sig

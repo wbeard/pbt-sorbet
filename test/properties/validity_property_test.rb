@@ -3,14 +3,14 @@
 require "test_helper"
 
 class ValidityPropertyTest < Minitest::Test
-  cover "Flurry::Compiler*"
+  cover "PbtSorbet::Compiler*"
 
-  Testing = Flurry::Testing
+  Testing = PbtSorbet::Testing
 
   def test_generated_values_match_type
     Pbt.assert(**Testing.run_options) do
       Pbt.property(Testing.sorbet_type(max_depth: 3).bind do |t|
-        Pbt.tuple(Pbt.constant(t), Flurry.from(t))
+        Pbt.tuple(Pbt.constant(t), PbtSorbet.from(t))
       end) do |type, value|
         raise "#{value.inspect} is not valid for #{type}" unless T::Utils.coerce(type).recursively_valid?(value)
       end
@@ -21,7 +21,7 @@ class ValidityPropertyTest < Minitest::Test
     Pbt.assert(**Testing.run_options) do
       Pbt.property(Testing.sorbet_type(max_depth: 3)) do |type|
         seen = []
-        Pbt.check(seed: 1, num_runs: 5) { Pbt.property(Flurry.from(type)) { |v| (seen << v) && raise("always") } }
+        Pbt.check(seed: 1, num_runs: 5) { Pbt.property(PbtSorbet.from(type)) { |v| (seen << v) && raise("always") } }
         bad = seen.reject { |v| T::Utils.coerce(type).recursively_valid?(v) }
         raise "invalid candidates for #{type}: #{bad.first(3).inspect}" unless bad.empty?
       end
@@ -43,7 +43,7 @@ class ValidityPropertyTest < Minitest::Test
     Pbt.assert(**Testing.run_options) do
       Pbt.property(arb) do |klass|
         min = Pbt.check(seed: 1, num_runs: 10) do
-          Pbt.property(Flurry.from(klass)) do |_|
+          Pbt.property(PbtSorbet.from(klass)) do |_|
             raise "always"
           end
         end.counterexample
@@ -64,14 +64,14 @@ class ValidityPropertyTest < Minitest::Test
 
   # Own Config, never the global one.
   def compile(string_max, array_max, type)
-    config = Flurry::Config.new
+    config = PbtSorbet::Config.new
     config.string_max = string_max
     config.array_max = array_max
-    Flurry::Compiler.new(config: config, scope: Flurry::Scope.new).compile(type)
+    PbtSorbet::Compiler.new(config: config, scope: PbtSorbet::Scope.new).compile(type)
   end
 
   def check_sizes(type, value, smax, amax) # rubocop:disable Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity
-    case Flurry::SorbetAdapter.kind(type)
+    case PbtSorbet::SorbetAdapter.kind(type)
     in [:simple, klass]
       raise "string #{value.size} > #{smax}" if klass == String && value.size > smax
     in [:array, elem]
@@ -81,7 +81,7 @@ class ValidityPropertyTest < Minitest::Test
       check_size(value, amax)
       value.each_value { |v| check_sizes(vtype, v, smax, amax) }
     in [:struct, klass]
-      Flurry::SorbetAdapter.props(klass).each do |name, info|
+      PbtSorbet::SorbetAdapter.props(klass).each do |name, info|
         check_sizes(info[:type], value.public_send(name), smax, amax)
       end
     in [:union, branches]
