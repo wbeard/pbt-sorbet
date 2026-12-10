@@ -2,7 +2,7 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pre-1.0, a breaking change is a minor bump.
 
-## [Unreleased]
+## [0.1.1] - Unreleased
 
 ### Changed
 
