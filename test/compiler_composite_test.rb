@@ -4,6 +4,8 @@ require "test_helper"
 require "support/fixtures"
 
 class CompilerCompositeTest < Minitest::Test
+  cover "Flurry::Compiler*"
+
   def teardown = Flurry.reset!
 
   def assert_all_valid(type, arb = Flurry.from(type))
@@ -59,7 +61,7 @@ class CompilerCompositeTest < Minitest::Test
     Pbt.assert(seed: 1, num_runs: 50) { Pbt.property(arb) { |v| raise "not Integer" unless v.is_a?(Integer) } }
   end
 
-  def test_wide_union_uses_one_of
+  def test_wide_union_generates_valid_values
     assert_all_valid(T.any(Integer, String, Float, Symbol, NilClass)) # rubocop:disable Sorbet/ForbidTAnyWithNil
   end
 end

@@ -2,8 +2,10 @@
 # frozen_string_literal: true
 
 module Flurry
-  class Compiler
+  class Compiler # rubocop:disable Metrics/ClassLength -- recursion handling lives beside the arms it guards
     extend T::Sig
+
+    PATH = T.type_alias { T::Array[T.any(Symbol, String)] }
 
     CONSTANTS = T.let({ NilClass => nil, TrueClass => true, FalseClass => false }.freeze, T::Hash[T.untyped, T.untyped])
 
@@ -12,57 +14,193 @@ module Flurry
       @config = config
       @scope = scope
       @label = label
+      @in_progress = T.let([], T::Array[T.untyped])
+      @memo = T.let({}, T::Hash[T.untyped, T.untyped])
+      @pending = T.let([], T::Array[T.untyped])
     end
 
+    # `escaped`: the caller is a lazy thunk, so reaching a struct already being compiled is the recursion itself.
     T::Sig::WithoutRuntime.sig do
-      params(type: T.untyped, path: T::Array[T.any(Symbol, String)], depth: Integer).returns(T.untyped)
+      params(type: T.untyped, path: T::Array[T.any(Symbol, String)], depth: Integer, escaped: T::Boolean)
+        .returns(T.untyped)
     end
-    def compile(type, path: [], depth: 0) # rubocop:disable Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity
+    def compile(type, path: [], depth: 0, escaped: false) # rubocop:disable Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity
       type = SorbetAdapter.coerce(type)
       override = @scope.override_for(type)
       return override if override
 
-      case SorbetAdapter.kind(type)
+      kind = SorbetAdapter.kind(type)
+      case kind
       in [:simple, klass] then simple(klass, type, path)
       in [:boolean] then Pbt.boolean
-      in [:array, elem]
-        Pbt.array(compile(elem, path: [*path, :element], depth: depth), max: @config.array_max)
-      in [:hash, keys, values]
-        Pbt.hash(compile(keys, path: [*path, :key], depth: depth),
-                 compile(values, path: [*path, :value], depth: depth), max: @config.array_max)
+      in [:array | :hash | :set | :tuple | :shape, *] then collection(kind, path, depth)
       in [:enum, klass] then Pbt.constant_from(*klass.values)
-      in [:struct, klass] then struct(klass, path, depth)
+      in [:struct, klass] then struct(klass, path, depth, escaped)
       in [:union, branches] then union(branches, path: path, depth: depth)
       in [:untyped] then raise UntypedError.new(path, label: @label || type.name)
       else raise UnsupportedTypeError.new("can't compile #{type.name}", path: path)
       end
     end
 
+    # True when the type's tree mentions a struct currently being compiled.
+    T::Sig::WithoutRuntime.sig { params(type: T.untyped, seen: T::Set[T.untyped]).returns(T::Boolean) }
+    def recursive?(type, seen = Set.new)
+      kind = SorbetAdapter.kind(SorbetAdapter.coerce(type))
+      return true if kind[0] == :struct && @in_progress.include?(kind[1])
+
+      parts(kind, seen).any? { |t| recursive?(t, seen) }
+    end
+
     private
 
-    T::Sig::WithoutRuntime.sig do
-      params(klass: T.untyped, path: T::Array[T.any(Symbol, String)], depth: Integer).returns(T.untyped)
-    end
-    def struct(klass, path, depth)
-      props = SorbetAdapter.props(klass).to_h do |name, info|
-        [name, compile(info[:type], path: [*path, name], depth: depth + 1)]
+    T::Sig::WithoutRuntime.sig { params(kind: T::Array[T.untyped], path: PATH, depth: Integer).returns(T.untyped) }
+    def collection(kind, path, depth)
+      case kind
+      in [:array | :set, elem] then sequence(kind.first == :set, elem, path, depth)
+      in [:hash, keys, values] then dictionary(keys, values, path, depth)
+      in [:tuple, types]
+        Pbt.tuple(*T.unsafe(types.each_with_index.map { |t, i| item(t, [*path, i], depth) }))
+      in [:shape, types]
+        Pbt.fixed_hash(types.to_h { |k, t| [k, item(t, [*path, k], depth)] })
       end
-      Pbt.fixed_hash(props).map { |h| klass.new(**h) }
     end
 
-    # Nil branch first, index drawn as a shrinkable integer so shrinking prefers nil. Wide unions use one_of.
-    # Single place to change for recursive-union selection (Task 13).
     T::Sig::WithoutRuntime.sig do
-      params(branches: T::Array[T.untyped], path: T::Array[T.any(Symbol, String)], depth: Integer).returns(T.untyped)
+      params(keys: T.untyped, values: T.untyped, path: PATH, depth: Integer).returns(T.untyped)
     end
-    def union(branches, path:, depth:) # rubocop:disable Metrics/AbcSize -- one selection point
-      ordered = branches.sort_by.with_index { |b, i| [SorbetAdapter.nil_type?(b) ? 0 : 1, i] }
-      arbs = ordered.map { |b| compile(b, path: [*path, :branch], depth: depth) }
-      return arbs.first if arbs.size == 1
-      return Pbt.one_of(*arbs) if arbs.size > 4
+    def dictionary(keys, values, path, depth)
+      return Pbt.constant({}) if exhausted?(values, depth)
 
-      parts = T.unsafe([Pbt.integer(min: 0, max: arbs.size - 1)] + arbs)
-      Pbt.tuple(*parts).map { |i, *vs| vs[i] }
+      Pbt.hash(compile(keys, path: [*path, :keys], depth: depth), item(values, [*path, :values], depth),
+               max: @config.array_max)
+    end
+
+    T::Sig::WithoutRuntime.sig do
+      params(set: T::Boolean, elem: T.untyped, path: PATH, depth: Integer).returns(T.untyped)
+    end
+    def sequence(set, elem, path, depth)
+      return Pbt.constant(set ? Set.new : []) if exhausted?(elem, depth)
+
+      arr = Pbt.array(item(elem, [*path, :element], depth), max: @config.array_max)
+      set ? arr.map(&:to_set) : arr
+    end
+
+    # Child types to search for recursion; a struct's props only once.
+    T::Sig::WithoutRuntime.sig { params(kind: T::Array[T.untyped], seen: T::Set[T.untyped]).returns(T::Array[T.untyped]) }
+    def parts(kind, seen) # rubocop:disable Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity -- flat dispatch
+      case kind
+      in [:struct, klass] then seen.add?(klass) ? SorbetAdapter.props(klass).values.map { |i| i[:type] } : []
+      in [:array | :set, elem] then [elem]
+      in [:hash, keys, values] then [keys, values]
+      in [:tuple, types] then types
+      in [:shape, types] then types.values
+      in [:union, branches] then branches
+      else []
+      end
+    end
+
+    # A recursive collection element past max_depth: the collection collapses to empty.
+    T::Sig::WithoutRuntime.sig { params(elem: T.untyped, depth: Integer).returns(T::Boolean) }
+    def exhausted?(elem, depth) = depth >= @config.max_depth && recursive?(elem)
+
+    # Recursive elements compile on first use (at generation), so building never recurses forever.
+    T::Sig::WithoutRuntime.sig { params(elem: T.untyped, path: PATH, depth: Integer).returns(T.untyped) }
+    def item(elem, path, depth)
+      return compile(elem, path: path, depth: depth) unless recursive?(elem)
+
+      thunk = lazily(elem, path, depth)
+      Pbt.constant(nil).bind { thunk.call }
+    end
+
+    # Thunk compiling `type` on demand under the struct stack as it is now, memoized per type, depth and stack.
+    # Also queued so every thunk is expanded once at build, surfacing untyped/unsupported types from Flurry.from.
+    T::Sig::WithoutRuntime.sig { params(type: T.untyped, path: PATH, depth: Integer).returns(T.proc.returns(T.untyped)) }
+    def lazily(type, path, depth)
+      stack = @in_progress.dup
+      key = [type, depth, stack]
+      thunk = lambda do
+        @memo.fetch(key) do
+          saved = @in_progress
+          @in_progress = stack.dup
+          begin
+            @memo[key] = compile(type, path: path, depth: depth, escaped: true)
+          ensure
+            @in_progress = saved
+          end
+        end
+      end
+      @pending << thunk # expanded once when the outermost struct finishes (shallowest error path first)
+      thunk
+    end
+
+    T::Sig::WithoutRuntime.sig { params(klass: T.untyped, path: PATH).returns(T.noreturn) }
+    def no_terminator(klass, path)
+      raise UnsupportedTypeError.new(
+        "recursive type #{klass.name || klass.inspect} has no terminating branch (nil or empty collection)\n  " \
+        "at path: #{path.join(" → ")}", path: path
+      )
+    end
+
+    T::Sig::WithoutRuntime.sig { params(klass: T.untyped, path: PATH, depth: Integer, escaped: T::Boolean).returns(T.untyped) }
+    def struct(klass, path, depth, escaped)
+      no_terminator(klass, path) if @in_progress.include?(klass) && !escaped
+
+      @in_progress.push(klass)
+      begin
+        props = struct_props(klass, path, depth)
+      ensure
+        @in_progress.pop
+      end
+      @pending.shift.call while @in_progress.empty? && !@pending.empty?
+      Pbt.fixed_hash(props).map { |h| klass.new(**Omit.strip(h)) }
+    end
+
+    T::Sig::WithoutRuntime.sig { params(klass: T.untyped, path: PATH, depth: Integer).returns(T.untyped) }
+    def struct_props(klass, path, depth)
+      SorbetAdapter.props(klass).to_h do |name, info|
+        arb = compile(info[:type], path: [*path, name], depth: depth + 1)
+        # Nilable props without a default already shrink to nil via `union`; omitting is only needed for defaults.
+        [name, info[:optional] && !info[:default].nil? ? Omit.arbitrary(arb) : arb]
+      end
+    end
+
+    # Nil branch first, index drawn as a shrinkable integer so shrinking prefers nil. Up to four plain branches use
+    # an index tuple; wider or recursive unions draw the index first and build only the chosen branch (`bind`).
+    # Past max_depth, recursing branches are dropped; if none remain the union cannot terminate.
+    T::Sig::WithoutRuntime.sig { params(branches: T::Array[T.untyped], path: PATH, depth: Integer).returns(T.untyped) }
+    def union(branches, path:, depth:)
+      ordered = branches.sort_by.with_index { |b, i| [SorbetAdapter.nil_type?(b) ? 0 : 1, i] }
+      lazy, ordered = without_recursing(ordered, path, depth)
+      thunks = ordered.map do |b|
+        next lazily(b, [*path, :branch], depth) if lazy.include?(b)
+
+        arb = compile(b, path: [*path, :branch], depth: depth)
+        -> { arb }
+      end
+      choose(thunks, !lazy.empty?)
+    end
+
+    # [recursing branches still to build lazily, branches]; past max_depth the recursing ones are dropped.
+    T::Sig::WithoutRuntime.sig do
+      params(ordered: T::Array[T.untyped], path: PATH, depth: Integer).returns(T::Array[T.untyped])
+    end
+    def without_recursing(ordered, path, depth)
+      lazy = ordered.select { |b| recursive?(b) }
+      return [lazy, ordered] if lazy.empty? || depth < @config.max_depth
+
+      rest = ordered - lazy
+      no_terminator(@in_progress.last, path) if rest.empty?
+      [[], rest]
+    end
+
+    T::Sig::WithoutRuntime.sig { params(thunks: T::Array[T.untyped], lazy: T::Boolean).returns(T.untyped) }
+    def choose(thunks, lazy) # rubocop:disable Metrics/AbcSize
+      return thunks.first.call if thunks.one? && !lazy
+
+      index = Pbt.integer(min: 0, max: thunks.size - 1)
+      return index.bind { |i| thunks.fetch(i).call } if thunks.size > 4 || lazy
+
+      Pbt.tuple(*T.unsafe([index] + thunks.map(&:call))).map { |i, *vs| vs[i] }
     end
 
     # Classes are compared with `==`, never pattern-matched (`Integer === Integer` is false).

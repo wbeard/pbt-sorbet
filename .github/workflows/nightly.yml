@@ -1,0 +1,77 @@
+name: Nightly
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  random_seeds:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    env:
+      # Flurry::Testing.run_options hashes a non-numeric seed to an integer; replay with the same string.
+      FLURRY_TEST_SEED: ${{ github.run_id }}-${{ matrix.shard }}
+      FLURRY_TEST_RUNS: "1000"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+      - run: bundle exec rake properties
+  upstream_head:
+    runs-on: ubuntu-latest
+    outputs:
+      outcome: ${{ steps.upstream.outcome }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: head
+      - run: |
+          cat > Gemfile.head <<'GEMFILE'
+          source "https://rubygems.org"
+          gem "pbt", github: "ohbarye/pbt", branch: "main"
+          gem "sorbet-runtime"
+          gem "sorbet-flurry", path: "."
+          gem "minitest"
+          gem "prism", ">= 1.0"
+          gem "rake"
+          gem "rubocop"
+          gem "simplecov"
+          GEMFILE
+      # Step-level continue-on-error: the workflow stays green, but `report` sees the outcome and opens the issue.
+      - id: upstream
+        continue-on-error: true
+        env:
+          BUNDLE_GEMFILE: ${{ github.workspace }}/Gemfile.head
+        run: bundle install && bundle exec rake test
+  mutant_full:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+      - run: bundle exec mutant run
+  report:
+    needs: [random_seeds, upstream_head, mutant_full]
+    if: failure() || needs.upstream_head.outputs.outcome == 'failure'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: bin/nightly-report

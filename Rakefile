@@ -8,12 +8,17 @@ $LOAD_PATH.unshift File.expand_path("test", __dir__), File.expand_path("lib", __
 
 Rake::TestTask.new(:test) do |t|
   t.libs << "test" << "lib"
-  t.test_files = FileList["test/**/*_test.rb"].exclude("test/boundary_test.rb")
+  t.test_files = FileList["test/**/*_test.rb"].exclude("test/boundary_test.rb", "test/performance_test.rb")
 end
 
 Rake::TestTask.new("test:shrink") do |t|
   t.libs << "test" << "lib"
   t.test_files = FileList["test/shrink/*_test.rb"]
+end
+
+Rake::TestTask.new(:performance) do |t|
+  t.libs << "test" << "lib"
+  t.test_files = FileList["test/performance_test.rb"]
 end
 
 Rake::TestTask.new(:boundary) do |t|

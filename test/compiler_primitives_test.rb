@@ -3,6 +3,8 @@
 require "test_helper"
 
 class CompilerPrimitivesTest < Minitest::Test
+  cover "Flurry::Compiler*"
+
   def teardown = Flurry.reset!
 
   def test_primitives_generate_valid_values

@@ -70,4 +70,78 @@ class CiWorkflowTest < Minitest::Test
                             .find { _1.name == "sorbet-runtime" }
     assert_equal ">= #{pin}", dep.requirement.requirements.map { |op, v| "#{op} #{v}" }.join(", ")
   end
+
+  def test_ci_has_properties_deep_only_on_merge_group
+    job = JOBS.fetch("properties_deep")
+    assert_equal "github.event_name == 'merge_group'", job.fetch("if")
+    assert_equal "1000", job.dig("env", "FLURRY_TEST_RUNS")
+    assert_equal "${{ github.sha }}", job.dig("env", "FLURRY_TEST_SEED")
+    assert_includes job.fetch("steps").last.fetch("run"), "rake properties"
+  end
+
+  def test_ci_has_mutant_changed_only_on_pull_request
+    job = JOBS.fetch("mutant_changed")
+    assert_equal "github.event_name == 'pull_request'", job.fetch("if")
+    assert_equal 0, job.fetch("steps").first.dig("with", "fetch-depth")
+    last = job.fetch("steps").last
+    assert_equal "${{ github.base_ref }}", last.dig("env", "BASE_REF")
+    assert_includes last.fetch("run"), 'mutant run --since "origin/$BASE_REF"'
+    refute_includes last.fetch("run"), "${{"
+  end
+
+  def test_ci_ok_needs_include_new_jobs
+    assert_includes CI_OK.fetch("needs"), "properties_deep"
+    assert_includes CI_OK.fetch("needs"), "mutant_changed"
+  end
+
+  def test_mutant_config_is_opensource
+    cfg = YAML.safe_load_file(File.expand_path("../.mutant.yml", __dir__))
+    assert_equal "opensource", cfg.fetch("usage")
+    assert_includes cfg.dig("matcher", "subjects"), "Flurry::Compiler*"
+  end
+end
+
+class NightlyWorkflowTest < Minitest::Test
+  WF = YAML.safe_load_file(File.expand_path("../.github/workflows/nightly.yml", __dir__), aliases: true)
+  JOBS = WF.fetch("jobs")
+
+  def test_triggers_schedule_and_dispatch
+    on = WF.fetch("on") { WF.fetch(true) }
+    assert_includes on.keys, "schedule"
+    assert_includes on.keys, "workflow_dispatch"
+  end
+
+  def test_nightly_jobs
+    seeds = JOBS.fetch("random_seeds")
+    assert_equal (0...20).to_a, seeds.dig("strategy", "matrix", "shard")
+    assert_equal "${{ github.run_id }}-${{ matrix.shard }}", seeds.dig("env", "FLURRY_TEST_SEED")
+    assert_equal "1000", seeds.dig("env", "FLURRY_TEST_RUNS")
+
+    up = JOBS.fetch("upstream_head")
+    assert_nil up["continue-on-error"] # job-level would hide the failure from `needs.*.result`
+    steps = up.fetch("steps")
+    step = steps.find { _1["id"] == "upstream" }
+    assert_equal true, step.fetch("continue-on-error")
+    assert_equal "${{ steps.upstream.outcome }}", up.dig("outputs", "outcome")
+    assert_equal "head", steps.find { _1["uses"]&.start_with?("ruby/setup-ruby") }.dig("with", "ruby-version")
+    run = steps.filter_map { _1["run"] }.join("\n")
+    assert_includes run, 'github: "ohbarye/pbt", branch: "main"'
+
+    assert JOBS.key?("mutant_full")
+    assert_includes JOBS.fetch("mutant_full").fetch("steps").last.fetch("run"), "mutant run"
+
+    report = JOBS.fetch("report")
+    assert_equal %w[mutant_full random_seeds upstream_head], report.fetch("needs").sort
+    assert_equal "failure() || needs.upstream_head.outputs.outcome == 'failure'", report.fetch("if")
+    assert_includes report.fetch("steps").last.fetch("run"), "bin/nightly-report"
+  end
+
+  def test_nightly_permissions_and_pins
+    assert_equal({ "contents" => "read" }, WF.fetch("permissions"))
+    JOBS.each { |n, j| assert_nil j["permissions"], n unless n == "report" }
+    assert_equal({ "contents" => "read", "issues" => "write" }, JOBS.fetch("report").fetch("permissions"))
+    uses = JOBS.values.flat_map { |j| j.fetch("steps").filter_map { |s| s["uses"] } }
+    refute_empty uses
+    uses.each { |u| assert_match(/@[0-9a-f]{40}\z/, u) }
+  end
 end

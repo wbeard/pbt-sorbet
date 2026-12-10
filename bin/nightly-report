@@ -1,0 +1,24 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Opens a `nightly-failure` issue for a failed nightly. NEEDS_JSON = toJSON(needs): a job failed when its result is
+# "failure", or (upstream_head, whose step is continue-on-error) when outputs.outcome is "failure".
+require "json"
+
+run = ENV.fetch("GITHUB_RUN_ID")
+failed = JSON.parse(ENV.fetch("NEEDS_JSON")).select do |_, v|
+  v["result"] == "failure" || v.dig("outputs", "outcome") == "failure"
+end.keys
+url = "#{ENV.fetch("GITHUB_SERVER_URL")}/#{ENV.fetch("GITHUB_REPOSITORY")}/actions/runs/#{run}"
+replay = failed.include?("random_seeds") ? <<~REPLAY : ""
+
+  The failing shard is in the run's random_seeds matrix (shard 0-19); its seed is `#{run}-<shard>`. Replay it:
+
+  ```sh
+  #{(0...20).map { "#{run}-#{_1}" }.join(" ")}   # all seeds
+  FLURRY_TEST_SEED=#{run}-<shard> FLURRY_TEST_RUNS=1000 bundle exec rake properties
+  ```
+REPLAY
+body = "Nightly run #{url} failed: #{failed.join(", ")}.\n#{replay}"
+system("gh", "issue", "create", "--label", "nightly-failure", "--title", "Nightly failure (run #{run})",
+       "--body", body) || abort("gh issue create failed")

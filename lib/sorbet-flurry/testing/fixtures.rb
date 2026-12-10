@@ -16,6 +16,32 @@ module Flurry
         const :coupon, T.nilable(String)
       end
 
+      class WithDefault < T::Struct
+        const :n, Integer, default: 7
+      end
+
+      class WithNilable < T::Struct
+        const :s, T.nilable(String)
+      end
+
+      class WithPropAndConst < T::Struct
+        prop :label, String
+        const :qty, Integer, default: 0
+      end
+
+      class Empty < T::Struct
+      end
+
+      class Node < T::Struct
+        const :value, Integer
+        const :left, T.nilable(Node)
+        const :right, T.nilable(Node)
+      end
+
+      class Rose < T::Struct
+        const :kids, T::Array[Rose]
+      end
+
       class Color < T::Enum
         enums do
           Red = new("red")

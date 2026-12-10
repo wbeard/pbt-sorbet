@@ -14,11 +14,14 @@ bundle exec rake boundary               # boundary + instruction-file tests
 bundle exec rake lint                   # RuboCop
 bundle exec rake typecheck              # srb tc
 bundle exec rake boundary test lint typecheck   # no-ci full local gate (also the default rake task)
-bundle exec rake test:shrink            # shrink benchmark cases a-h x seeds 1-3
+bundle exec rake test:shrink            # shrink benchmark cases a-m x seeds 1-3
+bundle exec rake performance           # timing guards (test/performance_test.rb; excluded from rake test, one CI leg)
 bundle exec rake bench:shrink           # per-case shrink steps and ms; fails if steps > 1.5x bench/shrink_baseline.json
 bundle exec rake bench:shrink:record    # no-ci rewrite the baseline (run only for an intended encoding change)
 bundle exec ruby -Itest -Ilib test/merge_pr_test.rb   # one test file
 FLURRY_TEST_SEED=42 bundle exec rake test   # replay a property failure with its seed
+FLURRY_TEST_SEED=<run_id>-<shard> FLURRY_TEST_RUNS=1000 bundle exec rake properties   # no-ci replay a nightly failure
+bundle exec mutant run --since HEAD~1   # no-ci mutation-test the diff (CI mutant_changed; nightly runs it in full)
 ```
 
 ```sh
@@ -28,6 +31,7 @@ BUNDLE_GEMFILE=gemfiles/min.gemfile FLURRY_PBT=min bundle exec rake test   # no-
 Notes: `sorbet/config` ignores `/test`, so `srb tc` does not check tests. Matrix: ruby 3.3/3.4/4.0 x sorbet-runtime
 (`gemfiles/{min,latest}.gemfile`) x pbt (`FLURRY_PBT=min|latest`). Min sorbet-runtime is 0.5.6539 (lowest verified;
 0.5.5175 and 0.4.4253 break on Ruby 3.3 keyword args). pbt min == latest (1.0.0), so those legs are identical for now.
+Extra CI: `properties_deep` (merge queue, 1000 runs), `mutant_changed` (PRs), `nightly.yml` (20 seed shards, pbt main).
 `bin/check-agents-md` (CI job `agents_md`) runs every command above except those tagged `# no-ci`.
 
 ## Boundaries
@@ -42,7 +46,7 @@ Notes: `sorbet/config` ignores `/test`, so `srb tc` does not check tests. Matrix
 - No `rand`, `Random`, `SecureRandom`, `Time.now` in `lib/`; randomness comes only from pbt.
 - Validity checks use `recursively_valid?`, never `valid?`.
 - Union branches: nil first. Up to four plain branches use an index tuple; wider or recursive unions draw the index with `bind` and build only the chosen branch (`Pbt.one_of` is never used: it does not shrink to nil).
-- The depth limit (`max_depth`) forces nil. Defaults: `string_max = 20`, `array_max = 10`, `max_depth = 4`.
+- The depth limit (`max_depth`, root struct = level 1) drops only recursing union branches (nil) and empties recursive collections; non-recursive nilables keep their coverage. Defaults: `string_max = 20`, `array_max = 10`, `max_depth = 4`.
 - Property tests seed from `FLURRY_TEST_SEED` so failures reproduce.
 
 ## When you change X, also do Y
