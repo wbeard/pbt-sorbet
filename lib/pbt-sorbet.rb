@@ -3,20 +3,20 @@
 
 require "sorbet-runtime"
 require "pbt"
-require_relative "sorbet-flurry/version"
-require_relative "sorbet-flurry/errors"
-require_relative "sorbet-flurry/config"
-require_relative "sorbet-flurry/sorbet_adapter"
-require_relative "sorbet-flurry/omit"
-require_relative "sorbet-flurry/registry"
-require_relative "sorbet-flurry/scope"
-require_relative "sorbet-flurry/heights"
-require_relative "sorbet-flurry/compiler"
-require_relative "sorbet-flurry/args"
-require_relative "sorbet-flurry/sig_reader"
-require_relative "sorbet-flurry/json"
+require_relative "pbt-sorbet/version"
+require_relative "pbt-sorbet/errors"
+require_relative "pbt-sorbet/config"
+require_relative "pbt-sorbet/sorbet_adapter"
+require_relative "pbt-sorbet/omit"
+require_relative "pbt-sorbet/registry"
+require_relative "pbt-sorbet/scope"
+require_relative "pbt-sorbet/heights"
+require_relative "pbt-sorbet/compiler"
+require_relative "pbt-sorbet/args"
+require_relative "pbt-sorbet/sig_reader"
+require_relative "pbt-sorbet/json"
 
-module Flurry
+module PbtSorbet
   extend T::Sig
 
   @config = T.let(Config.new, Config)
@@ -27,7 +27,7 @@ module Flurry
 
   sig { params(blk: T.nilable(T.proc.params(config: Config).void)).void }
   def self.configure(&blk)
-    raise ArgumentError, "Flurry.configure needs a block" unless blk
+    raise ArgumentError, "PbtSorbet.configure needs a block" unless blk
 
     yield(@config)
   end
@@ -52,7 +52,7 @@ module Flurry
     Compiler.new(config: snapshot, scope: Scope.new(types: types, registry: @registry), label: label).compile(type)
   end
 
-  # Arbitrary of Flurry::Args for a method, read from its sig. `overrides` replace a parameter's arbitrary.
+  # Arbitrary of PbtSorbet::Args for a method, read from its sig. `overrides` replace a parameter's arbitrary.
   sig { params(method: T.untyped, overrides: T.untyped).returns(T.untyped) }
   def self.args(method, **overrides)
     compiler = Compiler.new(config: @config.dup.freeze, scope: Scope.new(registry: @registry))

@@ -4,7 +4,7 @@ require "rubocop"
 
 module RuboCop
   module Cop
-    module Flurry
+    module PbtSorbet
       # No reflection into pbt objects.
       class NoPbtMetaprogramming < Base
         MSG = "Do not use `%<method>s` on pbt objects."

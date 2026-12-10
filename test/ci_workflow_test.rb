@@ -54,9 +54,9 @@ class CiWorkflowTest < Minitest::Test
     assert_equal false, JOBS.fetch("unit").dig("strategy", "fail-fast")
     env = JOBS.fetch("unit").fetch("env")
     assert_includes env.fetch("BUNDLE_GEMFILE"), "matrix.sorbet_runtime"
-    assert_equal "${{ matrix.pbt }}", env.fetch("FLURRY_PBT")
+    assert_equal "${{ matrix.pbt }}", env.fetch("PBT_SORBET_PBT")
     shrink = JOBS.fetch("shrink_quality").fetch("env")
-    assert_equal "${{ matrix.pbt }}", shrink.fetch("FLURRY_PBT")
+    assert_equal "${{ matrix.pbt }}", shrink.fetch("PBT_SORBET_PBT")
     assert_match(%r{/gemfiles/\w+\.gemfile\z}, shrink.fetch("BUNDLE_GEMFILE"))
   end
 
@@ -80,18 +80,18 @@ class CiWorkflowTest < Minitest::Test
   end
 
   def test_properties_and_package_jobs
-    assert_equal "${{ github.sha }}", JOBS.fetch("properties").dig("env", "FLURRY_TEST_SEED")
+    assert_equal "${{ github.sha }}", JOBS.fetch("properties").dig("env", "PBT_SORBET_TEST_SEED")
     assert_includes JOBS.fetch("properties").fetch("steps").last.fetch("run"), "rake properties"
     run = JOBS.fetch("package").fetch("steps").map { |s| s["run"] }.join("\n")
     assert_includes run, "gem build"
     assert_includes run, "gem install"
-    assert_includes run, "Flurry.from(Integer)"
+    assert_includes run, "PbtSorbet.from(Integer)"
   end
 
   def test_gemspec_floor_matches_min_gemfile_pin
     root = File.expand_path("..", __dir__)
     pin = File.read(File.join(root, "gemfiles/min.gemfile"))[/sorbet-runtime", "= ([\d.]+)"/, 1]
-    dep = Gem::Specification.load(File.join(root, "sorbet-flurry.gemspec")).runtime_dependencies
+    dep = Gem::Specification.load(File.join(root, "pbt-sorbet.gemspec")).runtime_dependencies
                             .find { _1.name == "sorbet-runtime" }
     assert_equal ">= #{pin}", dep.requirement.requirements.map { |op, v| "#{op} #{v}" }.join(", ")
   end
@@ -99,8 +99,8 @@ class CiWorkflowTest < Minitest::Test
   def test_ci_has_properties_deep_only_on_merge_group
     job = JOBS.fetch("properties_deep")
     assert_equal "github.event_name == 'merge_group'", job.fetch("if")
-    assert_equal "1000", job.dig("env", "FLURRY_TEST_RUNS")
-    assert_equal "${{ github.sha }}", job.dig("env", "FLURRY_TEST_SEED")
+    assert_equal "1000", job.dig("env", "PBT_SORBET_TEST_RUNS")
+    assert_equal "${{ github.sha }}", job.dig("env", "PBT_SORBET_TEST_SEED")
     assert_includes job.fetch("steps").last.fetch("run"), "rake properties"
   end
 
@@ -122,7 +122,7 @@ class CiWorkflowTest < Minitest::Test
   def test_mutant_config_is_opensource
     cfg = YAML.safe_load_file(File.expand_path("../.mutant.yml", __dir__))
     assert_equal "opensource", cfg.fetch("usage")
-    assert_includes cfg.dig("matcher", "subjects"), "Flurry::Compiler*"
+    assert_includes cfg.dig("matcher", "subjects"), "PbtSorbet::Compiler*"
   end
 end
 
@@ -139,8 +139,8 @@ class NightlyWorkflowTest < Minitest::Test
   def test_nightly_jobs
     seeds = JOBS.fetch("random_seeds")
     assert_equal (0...20).to_a, seeds.dig("strategy", "matrix", "shard")
-    assert_equal "${{ github.run_id }}-${{ matrix.shard }}", seeds.dig("env", "FLURRY_TEST_SEED")
-    assert_equal "1000", seeds.dig("env", "FLURRY_TEST_RUNS")
+    assert_equal "${{ github.run_id }}-${{ matrix.shard }}", seeds.dig("env", "PBT_SORBET_TEST_SEED")
+    assert_equal "1000", seeds.dig("env", "PBT_SORBET_TEST_RUNS")
 
     up = JOBS.fetch("upstream_head")
     assert_nil up["continue-on-error"] # job-level would hide the failure from `needs.*.result`

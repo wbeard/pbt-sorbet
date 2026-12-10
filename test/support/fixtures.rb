@@ -1,13 +1,13 @@
 # frozen_string_literal: true
 
-require "sorbet-flurry/testing"
+require "pbt-sorbet/testing"
 
-LineItem = Flurry::Testing::Fixtures::LineItem
-Cart = Flurry::Testing::Fixtures::Cart
-Color = Flurry::Testing::Fixtures::Color
-WithDefault = Flurry::Testing::Fixtures::WithDefault
-WithNilable = Flurry::Testing::Fixtures::WithNilable
-WithPropAndConst = Flurry::Testing::Fixtures::WithPropAndConst
-Empty = Flurry::Testing::Fixtures::Empty
-Node = Flurry::Testing::Fixtures::Node
-Rose = Flurry::Testing::Fixtures::Rose
+LineItem = PbtSorbet::Testing::Fixtures::LineItem
+Cart = PbtSorbet::Testing::Fixtures::Cart
+Color = PbtSorbet::Testing::Fixtures::Color
+WithDefault = PbtSorbet::Testing::Fixtures::WithDefault
+WithNilable = PbtSorbet::Testing::Fixtures::WithNilable
+WithPropAndConst = PbtSorbet::Testing::Fixtures::WithPropAndConst
+Empty = PbtSorbet::Testing::Fixtures::Empty
+Node = PbtSorbet::Testing::Fixtures::Node
+Rose = PbtSorbet::Testing::Fixtures::Rose

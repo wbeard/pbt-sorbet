@@ -4,5 +4,5 @@
 source "https://rubygems.org"
 
 gem "minitest"
+gem "pbt-sorbet", path: ".."
 gem "rspec"
-gem "sorbet-flurry", path: ".."

@@ -1,7 +1,7 @@
 PATH
   remote: .
   specs:
-    sorbet-flurry (0.1.0)
+    pbt-sorbet (0.1.0)
       pbt (>= 1.0, < 2)
       sorbet-runtime (>= 0.5.9767)
 
@@ -151,6 +151,7 @@ DEPENDENCIES
   minitest
   mutant
   mutant-minitest
+  pbt-sorbet!
   prism (>= 1.0)
   rake
   rubocop
@@ -158,7 +159,6 @@ DEPENDENCIES
   rubocop-sorbet
   simplecov
   sorbet
-  sorbet-flurry!
   tapioca
 
 BUNDLED WITH

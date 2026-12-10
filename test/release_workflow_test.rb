@@ -16,7 +16,7 @@ class ReleaseWorkflowTest < Minitest::Test
   def test_triggers_push_to_main_on_version_file
     push = WF.fetch("on") { WF.fetch(true) }.fetch("push")
     assert_equal ["main"], push.fetch("branches")
-    assert_equal ["lib/sorbet-flurry/version.rb"], push.fetch("paths")
+    assert_equal ["lib/pbt-sorbet/version.rb"], push.fetch("paths")
     assert_equal %w[push], WF.fetch("on") { WF.fetch(true) }.keys
   end
 
@@ -71,7 +71,7 @@ class ReleaseWorkflowTest < Minitest::Test
     sh = File.read(File.join(ROOT, "examples/verify.sh"))
     assert_includes sh, "VERIFY_TRIES:-10"
     assert_includes sh, "VERIFY_SLEEP:-30"
-    assert_includes sh, 'gem install sorbet-flurry -v "$version"'
+    assert_includes sh, 'gem install pbt-sorbet -v "$version"'
     assert_includes sh, "ruby smoke.rb"
     refute_match(/bundle/, sh.lines.grep_v(/^#/).join)
   end
@@ -93,12 +93,12 @@ class ReleaseWorkflowTest < Minitest::Test
   def test_changelog_has_entry_for_current_version
     log = File.read(File.join(ROOT, "CHANGELOG.md"))
     # Until the 0.1.0 release PR renames it, the pending entry is [Unreleased]
-    heading = Flurry::VERSION == "0.0.0" ? "## [Unreleased]" : "## [#{Flurry::VERSION}]"
+    heading = PbtSorbet::VERSION == "0.0.0" ? "## [Unreleased]" : "## [#{PbtSorbet::VERSION}]"
     assert_includes log, heading
   end
 
   def test_gemspec_files_allowlist_excludes_agent_files
-    files = Gem::Specification.load(File.join(ROOT, "sorbet-flurry.gemspec")).files
+    files = Gem::Specification.load(File.join(ROOT, "pbt-sorbet.gemspec")).files
     refute_empty files
     files.each do |f|
       refute_match(%r{\A(AGENTS\.md|CLAUDE\.md|REVIEW\.md|\.claude/|bin/|docs/|spike/|test/|examples/)}, f)
@@ -162,7 +162,7 @@ class ReleaseTagTest < Minitest::Test
   end
 
   def test_release_tag_aborts_while_homepage_has_org_placeholder
-    ok, out, err = release_tag("0.2.0", homepage: "https://github.com/ORG/sorbet-flurry")
+    ok, out, err = release_tag("0.2.0", homepage: "https://github.com/ORG/pbt-sorbet")
     refute ok
     assert_empty out
     assert_includes err, "/ORG/ placeholder"
@@ -170,15 +170,15 @@ class ReleaseTagTest < Minitest::Test
 
   def test_release_tag_accepts_a_real_homepage
     assert_equal [true, "version=0.2.0\ncreated=true\n"],
-                 release_tag("0.2.0", homepage: "https://github.com/wbeard/sorbet-flurry").first(2)
+                 release_tag("0.2.0", homepage: "https://github.com/wbeard/pbt-sorbet").first(2)
   end
 
   def test_release_tag_reads_real_version_file
     Dir.mktmpdir do |dir|
       File.write("#{dir}/x.gemspec", "spec.homepage = \"https://example.com/real\"\n")
-      out, = Open3.capture2(File.join(ROOT, "bin/release-tag"), "lib/sorbet-flurry/version.rb", "#{dir}/x.gemspec",
+      out, = Open3.capture2(File.join(ROOT, "bin/release-tag"), "lib/pbt-sorbet/version.rb", "#{dir}/x.gemspec",
                             chdir: ROOT)
-      assert_includes out, "version=#{Flurry::VERSION}"
+      assert_includes out, "version=#{PbtSorbet::VERSION}"
     end
   end
 end

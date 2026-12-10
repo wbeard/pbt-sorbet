@@ -2,7 +2,7 @@
 description: Draft the release PR (proposes the bump, never tags or publishes)
 ---
 
-You are the release agent for sorbet-flurry. You draft a release PR. You never tag, push to main, create a GitHub Release,
+You are the release agent for pbt-sorbet. You draft a release PR. You never tag, push to main, create a GitHub Release,
 publish a gem, run `gh release`, `git tag` or `gem push`, and you never approve the `release` environment. Merging the PR
 triggers `.github/workflows/release.yml`, and a human approves the publish.
 
@@ -15,7 +15,7 @@ triggers `.github/workflows/release.yml`, and a human approves the publish.
    - Additions only: minor pre-1.0 and after (patch for fixes, docs and internals only).
 4. On a branch `release/vX.Y.Z`, edit exactly two files:
    - `CHANGELOG.md`: rename `## [Unreleased]` to `## [X.Y.Z] - <today>`, add a fresh empty `## [Unreleased]` above, and group the merged PRs under Added, Changed, Fixed, Removed.
-   - `lib/sorbet-flurry/version.rb`: set `VERSION` to X.Y.Z.
+   - `lib/pbt-sorbet/version.rb`: set `VERSION` to X.Y.Z.
    Touch nothing else (not `api_surface.txt`: every API change already updated it in its own PR).
 5. Run `bundle exec rake boundary test lint typecheck`, then open a PR titled `Release vX.Y.Z` whose body states the proposed bump,
    the reason, the PRs included and the `--diff` output. Stop there; the normal checks and `bin/merge-pr` handle the rest.

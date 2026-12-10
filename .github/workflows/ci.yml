@@ -50,7 +50,7 @@ jobs:
         pbt: [min, latest]
     env:
       BUNDLE_GEMFILE: ${{ github.workspace }}/gemfiles/${{ matrix.sorbet_runtime }}.gemfile
-      FLURRY_PBT: ${{ matrix.pbt }}
+      PBT_SORBET_PBT: ${{ matrix.pbt }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
@@ -61,7 +61,7 @@ jobs:
   properties:
     runs-on: ubuntu-latest
     env:
-      FLURRY_TEST_SEED: ${{ github.sha }}
+      PBT_SORBET_TEST_SEED: ${{ github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
@@ -73,8 +73,8 @@ jobs:
     if: github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     env:
-      FLURRY_TEST_SEED: ${{ github.sha }}
-      FLURRY_TEST_RUNS: "1000"
+      PBT_SORBET_TEST_SEED: ${{ github.sha }}
+      PBT_SORBET_TEST_RUNS: "1000"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
@@ -105,9 +105,9 @@ jobs:
       matrix:
         pbt: [min, latest]
     env:
-      # Both matrix gemfiles honour FLURRY_PBT (min pins pbt = 1.0.0); the root Gemfile ignores it.
+      # Both matrix gemfiles honour PBT_SORBET_PBT (min pins pbt = 1.0.0); the root Gemfile ignores it.
       BUNDLE_GEMFILE: ${{ github.workspace }}/gemfiles/latest.gemfile
-      FLURRY_PBT: ${{ matrix.pbt }}
+      PBT_SORBET_PBT: ${{ matrix.pbt }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
@@ -149,10 +149,10 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
-          git diff --quiet "origin/$BASE_REF" -- lib/sorbet-flurry/version.rb && exit 0
+          git diff --quiet "origin/$BASE_REF" -- lib/pbt-sorbet/version.rb && exit 0
           git show "origin/$BASE_REF:api_surface.txt" > "$RUNNER_TEMP/old_surface.txt"
-          old=$(git show "origin/$BASE_REF:lib/sorbet-flurry/version.rb" | grep -o '[0-9][0-9.]*[0-9]')
-          new=$(grep -o '[0-9][0-9.]*[0-9]' lib/sorbet-flurry/version.rb)
+          old=$(git show "origin/$BASE_REF:lib/pbt-sorbet/version.rb" | grep -o '[0-9][0-9.]*[0-9]')
+          new=$(grep -o '[0-9][0-9.]*[0-9]' lib/pbt-sorbet/version.rb)
           bump=$(ruby -e 'o, n = ARGV.map { _1.split(".").map(&:to_i) }; puts o[0] != n[0] ? "major" : o[1] != n[1] ? "minor" : "patch"' "$old" "$new")
           bundle exec bin/api-surface --diff "$RUNNER_TEMP/old_surface.txt" api_surface.txt --bump "$bump"
   examples:
@@ -186,10 +186,10 @@ jobs:
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: "3.3"
-      - run: gem build sorbet-flurry.gemspec
-      - run: gem install ./sorbet-flurry-*.gem
+      - run: gem build pbt-sorbet.gemspec
+      - run: gem install ./pbt-sorbet-*.gem
       - run: |
-          ruby -e 'require "sorbet-flurry"; abort("test framework loaded") if defined?(RSpec) || defined?(Minitest); abort("Flurry.from failed") unless Flurry.from(Integer)'
+          ruby -e 'require "pbt-sorbet"; abort("test framework loaded") if defined?(RSpec) || defined?(Minitest); abort("PbtSorbet.from failed") unless PbtSorbet.from(Integer)'
 
   ci-ok:
     if: always()

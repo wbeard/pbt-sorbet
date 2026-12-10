@@ -16,9 +16,9 @@ jobs:
       matrix:
         shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     env:
-      # Flurry::Testing.run_options hashes a non-numeric seed to an integer; replay with the same string.
-      FLURRY_TEST_SEED: ${{ github.run_id }}-${{ matrix.shard }}
-      FLURRY_TEST_RUNS: "1000"
+      # PbtSorbet::Testing.run_options hashes a non-numeric seed to an integer; replay with the same string.
+      PBT_SORBET_TEST_SEED: ${{ github.run_id }}-${{ matrix.shard }}
+      PBT_SORBET_TEST_RUNS: "1000"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
@@ -40,7 +40,7 @@ jobs:
           source "https://rubygems.org"
           gem "pbt", github: "ohbarye/pbt", branch: "main"
           gem "sorbet-runtime"
-          gem "sorbet-flurry", path: "."
+          gem "pbt-sorbet", path: "."
           gem "minitest"
           gem "prism", ">= 1.0"
           gem "rake"

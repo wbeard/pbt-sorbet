@@ -13,7 +13,7 @@ class ReadmeTest < Minitest::Test
 
   def test_readme_mentions_every_public_function
     headings = File.read(File.join(ROOT, "README.md")).scan(/^## (.+)$/).flatten
-    %w[from args valid_return? register json].each { assert_includes headings, "Flurry.#{_1}" }
+    %w[from args valid_return? register json].each { assert_includes headings, "PbtSorbet.#{_1}" }
     assert_includes headings, "Configuration"
   end
 end

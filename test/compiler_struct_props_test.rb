@@ -5,13 +5,13 @@ require "support/fixtures"
 require "support/shrink_bench"
 
 class CompilerStructPropsTest < Minitest::Test
-  cover "Flurry::Compiler*"
+  cover "PbtSorbet::Compiler*"
 
   include ShrinkBench::Assertions
 
   def draws(type, runs = 200)
     seen = []
-    Pbt.assert(seed: 1, num_runs: runs) { Pbt.property(Flurry.from(type)) { |v| seen << v } }
+    Pbt.assert(seed: 1, num_runs: runs) { Pbt.property(PbtSorbet.from(type)) { |v| seen << v } }
     seen
   end
 
@@ -32,7 +32,7 @@ class CompilerStructPropsTest < Minitest::Test
   end
 
   def test_shrinks_default_prop_toward_omitted
-    expect_shrinks_to(->(v) { v.n == 7 }) { Pbt.property(Flurry.from(WithDefault)) { |_| raise "always" } }
+    expect_shrinks_to(->(v) { v.n == 7 }) { Pbt.property(PbtSorbet.from(WithDefault)) { |_| raise "always" } }
   end
 
   def test_prop_mutable_struct_builds

@@ -7,13 +7,13 @@ require "support/shrink_bench"
 # Pins behaviour mutant found unguarded: error paths and messages, depth propagation through every container,
 # and recursion detection inside every container kind.
 class CompilerMutationTest < Minitest::Test # rubocop:disable Metrics/ClassLength
-  cover "Flurry::Compiler*"
+  cover "PbtSorbet::Compiler*"
 
   include ShrinkBench::Assertions
 
   DEPTHS = [2, 4].freeze
 
-  def teardown = Flurry.reset!
+  def teardown = PbtSorbet.reset!
 
   # Recursion hidden inside one container kind each, behind a nilable so it can terminate.
   class ArrRec < T::Struct
@@ -127,11 +127,11 @@ class CompilerMutationTest < Minitest::Test # rubocop:disable Metrics/ClassLengt
   end
 
   def draws(type, count: 100)
-    arb = Flurry.from(type)
+    arb = PbtSorbet.from(type)
     (1..count).map { |seed| arb.generate(Random.new(seed)) }
   end
 
-  def untyped_path(type) = assert_raises(Flurry::UntypedError) { Flurry.from(type) }.path
+  def untyped_path(type) = assert_raises(PbtSorbet::UntypedError) { PbtSorbet.from(type) }.path
 
   def test_untyped_paths_name_the_container_slot
     assert_equal %i[element], untyped_path(T::Array[T.untyped])
@@ -145,8 +145,10 @@ class CompilerMutationTest < Minitest::Test # rubocop:disable Metrics/ClassLengt
   end
 
   def test_untyped_message_uses_the_type_label
-    assert_includes assert_raises(Flurry::UntypedError) { Flurry.from(T.untyped) }.message, "can't generate T.untyped"
-    error = assert_raises(Flurry::UntypedError) { Flurry.from(T::Array[T.untyped]) }
+    assert_includes assert_raises(PbtSorbet::UntypedError) {
+      PbtSorbet.from(T.untyped)
+    }.message, "can't generate T.untyped"
+    error = assert_raises(PbtSorbet::UntypedError) { PbtSorbet.from(T::Array[T.untyped]) }
     assert_equal "T::Array[T.untyped]", error.label
   end
 
@@ -167,7 +169,7 @@ class CompilerMutationTest < Minitest::Test # rubocop:disable Metrics/ClassLengt
 
   def test_every_branch_of_a_wide_union_is_reachable
     [T.any(Integer, String, Symbol), T.any(Integer, String, Symbol, Float, T::Boolean, Color)].each do |type|
-      arb = Flurry.from(type)
+      arb = PbtSorbet.from(type)
       classes = (1..300).map { |seed| arb.generate(Random.new(seed)).class }.uniq
       assert_operator classes.size, :>=, T::Utils.coerce(type).types.size - 1, type.to_s
     end
@@ -178,15 +180,15 @@ class CompilerMutationTest < Minitest::Test # rubocop:disable Metrics/ClassLengt
     expect_shrinks_to(0) { ShrinkBench.property(T.any(Integer, String, Symbol), ->(_) { false }) }
   end
 
-  def test_label_defaults_to_the_type_name_without_flurry_from
-    compiler = Flurry::Compiler.new(config: Flurry::Config.new, scope: Flurry::Scope.new)
-    assert_equal "T.untyped", assert_raises(Flurry::UntypedError) { compiler.compile(T.untyped) }.label
+  def test_label_defaults_to_the_type_name_without_pbt_sorbet_from
+    compiler = PbtSorbet::Compiler.new(config: PbtSorbet::Config.new, scope: PbtSorbet::Scope.new)
+    assert_equal "T.untyped", assert_raises(PbtSorbet::UntypedError) { compiler.compile(T.untyped) }.label
   end
 
   # AllRec's hash branch can be empty, so past max_depth the cheapest branch ends the recursion.
   def test_union_whose_every_branch_recurses_ends_in_its_collection_branch
-    Flurry.configure { |c| c.max_depth = 3 }
-    arb = Flurry.from(AllRec)
+    PbtSorbet.configure { |c| c.max_depth = 3 }
+    arb = PbtSorbet.from(AllRec)
     values = (1..100).map { |seed| arb.generate(Random.new(seed)) }
     assert(values.all? { |v| nesting_of(v) <= 3 })
   end
@@ -197,24 +199,24 @@ class CompilerMutationTest < Minitest::Test # rubocop:disable Metrics/ClassLengt
   end
 
   def test_union_with_no_finite_branch_has_no_terminator
-    error = assert_raises(Flurry::UnsupportedTypeError) { Flurry.from(NoTermA) }
+    error = assert_raises(PbtSorbet::UnsupportedTypeError) { PbtSorbet.from(NoTermA) }
     assert error.message.start_with?("recursive type NoTermA has no terminating branch"), error.message
     assert_equal %i[x branch], error.path
   end
 
   def test_unsupported_error_names_the_type_and_path
-    error = assert_raises(Flurry::UnsupportedTypeError) { Flurry.from(T::Array[T.proc.void]) }
+    error = assert_raises(PbtSorbet::UnsupportedTypeError) { PbtSorbet.from(T::Array[T.proc.void]) }
     assert_equal "can't compile T.proc.params().returns(<VOID>)", error.message
     assert_equal %i[element], error.path
-    error = assert_raises(Flurry::UnsupportedTypeError) { Flurry.from([Integer, Object]) }
+    error = assert_raises(PbtSorbet::UnsupportedTypeError) { PbtSorbet.from([Integer, Object]) }
     assert_equal "can't compile Object", error.message
     assert_equal [1], error.path
-    assert_equal %i[next], assert_raises(Flurry::UnsupportedTypeError) { Flurry.from(Bad) }.path
+    assert_equal %i[next], assert_raises(PbtSorbet::UnsupportedTypeError) { PbtSorbet.from(Bad) }.path
   end
 
   def test_recursion_is_detected_inside_every_container_kind
     [ArrRec, SetRec, HashRec, TupRec, ShapeRec, UnionInArray].each do |type|
-      Flurry.configure { |c| c.max_depth = 3 }
+      PbtSorbet.configure { |c| c.max_depth = 3 }
       values = draws(type)
       assert(values.all? { |v| nesting(v) <= 3 }, type.name)
       assert(values.any? { |v| nesting(v) == 3 }, "#{type.name} never reaches max_depth")
@@ -224,7 +226,7 @@ class CompilerMutationTest < Minitest::Test # rubocop:disable Metrics/ClassLengt
   def test_depth_carries_through_non_recursive_containers
     [ViaTuple, ViaShape, ViaUnion, ViaWideUnion, ViaHash, ViaHashKey].each do |type|
       DEPTHS.each do |max|
-        Flurry.configure { |c| c.max_depth = max }
+        PbtSorbet.configure { |c| c.max_depth = max }
         assert(draws(type).all? { |v| nesting(v) <= max }, "#{type.name} max_depth #{max}")
       end
     end
@@ -233,7 +235,7 @@ class CompilerMutationTest < Minitest::Test # rubocop:disable Metrics/ClassLengt
   def test_recursive_structs_reach_exactly_max_depth
     [Node, Rose].each do |type|
       DEPTHS.each do |max|
-        Flurry.configure { |c| c.max_depth = max }
+        PbtSorbet.configure { |c| c.max_depth = max }
         sizes = draws(type, count: 200).map { |v| nesting(v) }
         assert_equal max, sizes.max, "#{type.name} max_depth #{max}"
       end
@@ -255,7 +257,7 @@ class CompilerMutationTest < Minitest::Test # rubocop:disable Metrics/ClassLengt
   def chain_b_count(value) = value&.b.nil? ? 0 : 1 + chain_b_count(value.b.c.a)
 
   def test_recursion_through_an_intermediate_struct_is_built_lazily
-    arb = Flurry.from(ChainA)
+    arb = PbtSorbet.from(ChainA)
     (1..100).each do |seed|
       BuildCounter.count = 0
       tree = arb.generate(Random.new(seed))
@@ -265,7 +267,7 @@ class CompilerMutationTest < Minitest::Test # rubocop:disable Metrics/ClassLengt
 
   def test_cycle_of_structs_stays_bounded
     DEPTHS.each do |max|
-      Flurry.configure { |c| c.max_depth = max }
+      PbtSorbet.configure { |c| c.max_depth = max }
       [CycA, CycB, CycC].each do |type|
         sizes = draws(type, count: 200).map { nesting(_1) }
         assert_operator sizes.max, :<=, max, "#{type.name} max_depth #{max}"
@@ -275,14 +277,14 @@ class CompilerMutationTest < Minitest::Test # rubocop:disable Metrics/ClassLengt
   end
 
   def test_one_thunk_choice_returns_the_arbitrary_itself
-    compiler = Flurry::Compiler.new(config: Flurry::Config.new, scope: Flurry::Scope.new)
+    compiler = PbtSorbet::Compiler.new(config: PbtSorbet::Config.new, scope: PbtSorbet::Scope.new)
     arb = Pbt.constant(5)
     assert_same arb, compiler.send(:choose, [-> { arb }], false)
     refute_same arb, compiler.send(:choose, [-> { arb }], true)
   end
 
   def test_choice_builds_branches_eagerly_up_to_four_and_lazily_past_four
-    compiler = Flurry::Compiler.new(config: Flurry::Config.new, scope: Flurry::Scope.new)
+    compiler = PbtSorbet::Compiler.new(config: PbtSorbet::Config.new, scope: PbtSorbet::Scope.new)
     [[2, 2], [4, 4], [5, 0]].each do |size, built|
       calls = 0
       thunks = Array.new(size) do
@@ -297,7 +299,7 @@ class CompilerMutationTest < Minitest::Test # rubocop:disable Metrics/ClassLengt
   end
 
   def test_depth_limit_empties_only_recursive_collections
-    Flurry.configure { |c| c.max_depth = 2 }
+    PbtSorbet.configure { |c| c.max_depth = 2 }
     deepest = draws(Item, count: 200).select { |v| v.kids.any? }.flat_map(&:kids)
     refute_empty deepest
     assert(deepest.all? { |i| i.kids.empty? })
@@ -307,10 +309,10 @@ class CompilerMutationTest < Minitest::Test # rubocop:disable Metrics/ClassLengt
 
   def test_wide_union_branches_are_built_lazily_and_validly
     type = T.nilable(T.any(Integer, String, Float, Symbol, Color))
-    arb = Flurry.from(type)
+    arb = PbtSorbet.from(type)
     t = T::Utils.coerce(type)
     values = (1..200).map { |s| arb.generate(Random.new(s)) }
-    assert(values.all? { Flurry::SorbetAdapter.recursively_valid?(t, _1) })
+    assert(values.all? { PbtSorbet::SorbetAdapter.recursively_valid?(t, _1) })
     assert_includes values, nil
   end
 end

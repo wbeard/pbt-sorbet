@@ -16,7 +16,7 @@ replay = failed.include?("random_seeds") ? <<~REPLAY : ""
 
   ```sh
   #{(0...20).map { "#{run}-#{_1}" }.join(" ")}   # all seeds
-  FLURRY_TEST_SEED=#{run}-<shard> FLURRY_TEST_RUNS=1000 bundle exec rake properties
+  PBT_SORBET_TEST_SEED=#{run}-<shard> PBT_SORBET_TEST_RUNS=1000 bundle exec rake properties
   ```
 REPLAY
 body = "Nightly run #{url} failed: #{failed.join(", ")}.\n#{replay}"

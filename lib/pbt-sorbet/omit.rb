@@ -1,7 +1,7 @@
 # typed: strict
 # frozen_string_literal: true
 
-module Flurry
+module PbtSorbet
   # Omit-first encoding for optional values (struct props with defaults/nilable, optional kwargs): index 0 omits
   # the key, so shrinking prefers the default. Shared by Compiler#struct and the signature reader.
   module Omit

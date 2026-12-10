@@ -10,8 +10,8 @@ scratch=$(mktemp -d)
 cp -R "$src/." "$scratch/"
 cd "$scratch"
 n=1
-until gem install sorbet-flurry -v "$version" --no-document; do
-  [ "$n" -lt "$tries" ] || { echo "sorbet-flurry $version not installable after $tries tries" >&2; exit 1; }
+until gem install pbt-sorbet -v "$version" --no-document; do
+  [ "$n" -lt "$tries" ] || { echo "pbt-sorbet $version not installable after $tries tries" >&2; exit 1; }
   n=$((n + 1))
   sleep "$sleep_s"
 done

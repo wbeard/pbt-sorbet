@@ -2,7 +2,7 @@
 
 require "json"
 require "pbt"
-require "sorbet-flurry"
+require "pbt-sorbet"
 require_relative "fixtures"
 
 # Shared by test/shrink/cases_test.rb and `rake bench:shrink`: cases a-m, each a type and a predicate that
@@ -32,7 +32,7 @@ module ShrinkBench
   }.freeze
 
   def self.property(type, holds)
-    Pbt.property(Flurry.from(type)) { |v| raise "property failed" unless holds.call(v) }
+    Pbt.property(PbtSorbet.from(type)) { |v| raise "property failed" unless holds.call(v) }
   end
 
   # Structs have no value equality; compare structurally.

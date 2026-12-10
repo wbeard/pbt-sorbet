@@ -1,6 +1,6 @@
-# sorbet-flurry
+# pbt-sorbet
 
-Flurry compiles Sorbet types into [pbt](https://github.com/ohbarye/pbt) arbitraries. Your property tests stay plain pbt; Flurry hands them generators built from your `sig`s and `T::Struct`s. It adds no runner, test-framework adapter or reporter.
+pbt-sorbet compiles Sorbet types into [pbt](https://github.com/ohbarye/pbt) arbitraries. Your property tests stay plain pbt; pbt-sorbet hands them generators built from your `sig`s and `T::Struct`s. It adds no runner, test-framework adapter or reporter.
 
 Every `ruby` block below runs in CI (`bin/check-readme`) against the fixtures in `examples/support/pricing.rb`: `LineItem`, `Cart`, `Quote` and `Pricing`.
 
@@ -8,93 +8,93 @@ Every `ruby` block below runs in CI (`bin/check-readme`) against the fixtures in
 
 ```ruby
 # no-run
-gem "sorbet-flurry"
+gem "pbt-sorbet"
 ```
 
 Runtime dependencies are exactly `pbt` and `sorbet-runtime`. Ruby 3.3 or newer.
 
-pbt version policy: Flurry supports `pbt >= 1.0, < 2` and uses only pbt's public API. CI runs the minimum and latest pbt; today both are 1.0.0.
+pbt version policy: pbt-sorbet supports `pbt >= 1.0, < 2` and uses only pbt's public API. CI runs the minimum and latest pbt; today both are 1.0.0.
 
-## Flurry.from
+## PbtSorbet.from
 
 An arbitrary for any Sorbet type.
 
 ```ruby
-require "sorbet-flurry"
+require "pbt-sorbet"
 require "pbt"
 require_relative "examples/support/pricing"
 
 Pbt.assert(num_runs: 20) do
-  Pbt.property(Flurry.from(Cart)) { |cart| raise "bad cart" unless cart.is_a?(Cart) }
+  Pbt.property(PbtSorbet.from(Cart)) { |cart| raise "bad cart" unless cart.is_a?(Cart) }
 end
 
 # Composes with everything in pbt
 Pbt.assert(num_runs: 20) do
-  Pbt.property(Pbt.tuple(Flurry.from(T::Array[T.nilable(Integer)]), Pbt.integer(min: 1, max: 20))) do |list, n|
+  Pbt.property(Pbt.tuple(PbtSorbet.from(T::Array[T.nilable(Integer)]), Pbt.integer(min: 1, max: 20))) do |list, n|
     raise "bad" unless list.is_a?(Array) && n.between?(1, 20)
   end
 end
 
 # Scoped overrides: any pbt arbitrary, applied at any depth, this call only
-cart = Flurry.from(Cart, types: { String => Pbt.ascii_string(max: 8), Integer => Pbt.integer(min: 0) })
+cart = PbtSorbet.from(Cart, types: { String => Pbt.ascii_string(max: 8), Integer => Pbt.integer(min: 0) })
 Pbt.assert(num_runs: 20) do
   Pbt.property(cart) { |c| raise "negative" if c.items.any? { _1.quantity.negative? } }
 end
 ```
 
-Precedence: scoped `types:` override, then the registry (`Flurry.register`), then inference.
+Precedence: scoped `types:` override, then the registry (`PbtSorbet.register`), then inference.
 
-## Flurry.args
+## PbtSorbet.args
 
-An arbitrary of a method's arguments, read from its sig. For an `UnboundMethod` it also builds a receiver from the owner's `initialize` sig. Values are `Flurry::Args` (receiver, positional, keywords) with `#call(method)` to apply them.
+An arbitrary of a method's arguments, read from its sig. For an `UnboundMethod` it also builds a receiver from the owner's `initialize` sig. Values are `PbtSorbet::Args` (receiver, positional, keywords) with `#call(method)` to apply them.
 
 ```ruby
-require "sorbet-flurry"
+require "pbt-sorbet"
 require "pbt"
 require_relative "examples/support/pricing"
 
 quote = Pricing.instance_method(:quote)
 Pbt.assert(num_runs: 20) do
-  Pbt.property(Flurry.args(quote)) do |args|
+  Pbt.property(PbtSorbet.args(quote)) do |args|
     q = args.call(quote)
     raise "inconsistent" unless q.total_cents == q.subtotal_cents - q.discount_cents
   end
 end
 
 # Per-parameter override: every keyword is a parameter name
-nonempty = Flurry.from(Cart).filter { _1.items.any? }
+nonempty = PbtSorbet.from(Cart).filter { _1.items.any? }
 Pbt.assert(num_runs: 20) do
-  Pbt.property(Flurry.args(quote, cart: nonempty)) { |args| raise "empty" if args.positional.first.items.empty? }
+  Pbt.property(PbtSorbet.args(quote, cart: nonempty)) { |args| raise "empty" if args.positional.first.items.empty? }
 end
 ```
 
-A method without a sig raises `Flurry::NoSigError`.
+A method without a sig raises `PbtSorbet::NoSigError`.
 
-## Flurry.valid_return?
+## PbtSorbet.valid_return?
 
 Checks a value against a method's declared return type with `recursively_valid?` (generics are erased at runtime, so `valid?` is not enough). Always true for `void`.
 
 ```ruby
-require "sorbet-flurry"
+require "pbt-sorbet"
 require "pbt"
 require_relative "examples/support/pricing"
 
 quote = Pricing.instance_method(:quote)
 Pbt.assert(num_runs: 20) do
-  Pbt.property(Flurry.args(quote)) { |args| raise "bad return" unless Flurry.valid_return?(quote, args.call(quote)) }
+  Pbt.property(PbtSorbet.args(quote)) { |args| raise "bad return" unless PbtSorbet.valid_return?(quote, args.call(quote)) }
 end
 ```
 
-## Flurry.register
+## PbtSorbet.register
 
 A project-wide default generator for a type (put it in your test helper). Scoped `types:` overrides still win.
 
 ```ruby
-require "sorbet-flurry"
+require "pbt-sorbet"
 require "pbt"
 require_relative "examples/support/pricing"
 
-Flurry.register(LineItem) do
+PbtSorbet.register(LineItem) do
   Pbt.fixed_hash(
     sku: Pbt.ascii_string(min: 3, max: 8).map { "SKU-#{_1}" },
     quantity: Pbt.integer(min: 1, max: 50),
@@ -103,50 +103,50 @@ Flurry.register(LineItem) do
 end
 
 Pbt.assert(num_runs: 20) do
-  Pbt.property(Flurry.from(LineItem)) { |i| raise "bad sku" unless i.sku.start_with?("SKU-") && i.quantity >= 1 }
+  Pbt.property(PbtSorbet.from(LineItem)) { |i| raise "bad sku" unless i.sku.start_with?("SKU-") && i.quantity >= 1 }
 end
 ```
 
 ## T.untyped
 
-`T.untyped` cannot be generated. Flurry raises `Flurry::UntypedError` when the arbitrary is built, naming the path, and the fix is to record the convention your code relies on as an override.
+`T.untyped` cannot be generated. pbt-sorbet raises `PbtSorbet::UntypedError` when the arbitrary is built, naming the path, and the fix is to record the convention your code relies on as an override.
 
 ```ruby
-require "sorbet-flurry"
+require "pbt-sorbet"
 require "pbt"
 require_relative "examples/support/pricing"
 
 cart_from_json = Pricing.method(:cart_from_json)
 
 begin
-  Flurry.args(cart_from_json)
+  PbtSorbet.args(cart_from_json)
   raise "expected UntypedError"
-rescue Flurry::UntypedError => e
+rescue PbtSorbet::UntypedError => e
   puts e.message
 end
 
 # Fix: pass an arbitrary for the parameter. The fixture reads "items" and "coupon", so keep those keys out.
-payload = Flurry.json(root: :object).filter { !_1.key?("items") && !_1.key?("coupon") }
+payload = PbtSorbet.json(root: :object).filter { !_1.key?("items") && !_1.key?("coupon") }
 Pbt.assert(num_runs: 20) do
-  Pbt.property(Flurry.args(cart_from_json, payload: payload)) do |args|
-    raise "bad return" unless Flurry.valid_return?(cart_from_json, args.call(cart_from_json))
+  Pbt.property(PbtSorbet.args(cart_from_json, payload: payload)) do |args|
+    raise "bad return" unless PbtSorbet.valid_return?(cart_from_json, args.call(cart_from_json))
   end
 end
 ```
 
-## Flurry.json
+## PbtSorbet.json
 
-A ready-made JSON-shaped arbitrary: nil, booleans, integers, finite floats, strings, arrays and string-keyed hashes. Use `Flurry.json` (`root: :any`) wherever the type is plain `T.untyped`, and `Flurry.json(root: :object)`, which always yields a Hash, for a `T::Hash[String, T.untyped]` parameter.
+A ready-made JSON-shaped arbitrary: nil, booleans, integers, finite floats, strings, arrays and string-keyed hashes. Use `PbtSorbet.json` (`root: :any`) wherever the type is plain `T.untyped`, and `PbtSorbet.json(root: :object)`, which always yields a Hash, for a `T::Hash[String, T.untyped]` parameter.
 
 ```ruby
-require "sorbet-flurry"
+require "pbt-sorbet"
 require "pbt"
 
 Pbt.assert(num_runs: 20) do
-  Pbt.property(Flurry.json(root: :object)) { |h| raise "not a hash" unless h.is_a?(Hash) }
+  Pbt.property(PbtSorbet.json(root: :object)) { |h| raise "not a hash" unless h.is_a?(Hash) }
 end
 Pbt.assert(num_runs: 20) do
-  Pbt.property(Flurry.json(max_depth: 2)) { |_v| nil }
+  Pbt.property(PbtSorbet.json(max_depth: 2)) { |_v| nil }
 end
 ```
 
@@ -155,20 +155,20 @@ A stable override is a candidate for a real `T::Struct` in the sig.
 ## Configuration
 
 ```ruby
-require "sorbet-flurry"
+require "pbt-sorbet"
 
-Flurry.configure do |c|
+PbtSorbet.configure do |c|
   c.string_max = 20     # pbt defaults strings and arrays to max 10
   c.array_max = 10
   c.max_depth = 4       # recursive types fall back to nil past this depth
 end
 ```
 
-`string_max` and `array_max` must be Integers >= 1 and `max_depth` an Integer >= 0, otherwise `ArgumentError`; `Flurry.configure` needs a block. The root struct is depth 1, so `max_depth = 0` makes every recursive nilable nil. Configuration is snapshotted when an arbitrary is built (`Flurry.from`, `Flurry.args`, `Flurry.json`): later changes never affect arbitraries you already hold. `Flurry.reset!` restores the defaults and clears the registry.
+`string_max` and `array_max` must be Integers >= 1 and `max_depth` an Integer >= 0, otherwise `ArgumentError`; `PbtSorbet.configure` needs a block. The root struct is depth 1, so `max_depth = 0` makes every recursive nilable nil. Configuration is snapshotted when an arbitrary is built (`PbtSorbet.from`, `PbtSorbet.args`, `PbtSorbet.json`): later changes never affect arbitraries you already hold. `PbtSorbet.reset!` restores the defaults and clears the registry.
 
-Flurry's defaults are `string_max = 20`, `array_max = 10` and `max_depth = 4`.
+pbt-sorbet's defaults are `string_max = 20`, `array_max = 10` and `max_depth = 4`.
 
-Run options (`num_runs`, `seed`, `verbosity`) stay on `Pbt.assert`; Flurry adds none.
+Run options (`num_runs`, `seed`, `verbosity`) stay on `Pbt.assert`; pbt-sorbet adds none.
 
 ## Determinism
 
