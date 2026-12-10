@@ -105,6 +105,8 @@ jobs:
       matrix:
         pbt: [min, latest]
     env:
+      # Both matrix gemfiles honour FLURRY_PBT (min pins pbt = 1.0.0); the root Gemfile ignores it.
+      BUNDLE_GEMFILE: ${{ github.workspace }}/gemfiles/latest.gemfile
       FLURRY_PBT: ${{ matrix.pbt }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

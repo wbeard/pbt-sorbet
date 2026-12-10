@@ -28,7 +28,7 @@ module Flurry
     # unset omits the seed so pbt picks and prints its own.
     T::Sig::WithoutRuntime.sig { params(env: T::Hash[String, String]).returns(T::Hash[Symbol, Integer]) }
     def self.run_options(env = ENV.to_h)
-      opts = { num_runs: Integer(env.fetch("FLURRY_TEST_RUNS", "100")) }
+      opts = { num_runs: Integer(env.fetch("FLURRY_TEST_RUNS", "100"), 10) }
       seed = env["FLURRY_TEST_SEED"]
       return opts if seed.nil? || seed.empty?
 

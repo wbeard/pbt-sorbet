@@ -55,6 +55,9 @@ class CiWorkflowTest < Minitest::Test
     env = JOBS.fetch("unit").fetch("env")
     assert_includes env.fetch("BUNDLE_GEMFILE"), "matrix.sorbet_runtime"
     assert_equal "${{ matrix.pbt }}", env.fetch("FLURRY_PBT")
+    shrink = JOBS.fetch("shrink_quality").fetch("env")
+    assert_equal "${{ matrix.pbt }}", shrink.fetch("FLURRY_PBT")
+    assert_match(%r{/gemfiles/\w+\.gemfile\z}, shrink.fetch("BUNDLE_GEMFILE"))
   end
 
   def test_typecheck_job_verifies_committed_rbis

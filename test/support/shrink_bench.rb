@@ -44,7 +44,7 @@ module ShrinkBench
     end
   end
 
-  # [accepted shrink steps, wall ms, minimal value] for one case and seed.
+  # [accepted shrink steps, wall ms, minimal value, failed?] for one case and seed.
   def self.run(name, seed)
     type, holds, = CASES.fetch(name)
     t0 = Process.clock_gettime(Process::CLOCK_MONOTONIC)
@@ -64,7 +64,11 @@ module ShrinkBench
   # Wall time is noisy across machines: flag only a 1.5x slowdown that is also > 50 ms slower.
   def self.regressed?(base)
     results.map do |key, now|
-      was = base.fetch(key)
+      was = base[key]
+      if was.nil?
+        puts "#{key.ljust(4)} no baseline entry  FLAGGED (run `rake bench:shrink:record` after an intended change)"
+        next true
+      end
       bad = now["steps"] > was["steps"] * 1.5 || (now["ms"] > was["ms"] * 1.5 && now["ms"] - was["ms"] > 50)
       puts "#{key.ljust(4)} steps #{now["steps"]} (base #{was["steps"]})  ms #{now["ms"]} (base #{was["ms"]})" \
            "#{"  FLAGGED" if bad}"
