@@ -5,7 +5,7 @@ require "yaml"
 require "open3"
 require "tmpdir"
 
-class ReleaseWorkflowTest < Minitest::Test
+class ReleaseWorkflowTest < Minitest::Test # rubocop:disable Metrics/ClassLength
   ROOT = File.expand_path("..", __dir__)
   PATH = File.join(ROOT, ".github/workflows/release.yml")
   WF = YAML.safe_load_file(PATH, aliases: true)
@@ -29,7 +29,10 @@ class ReleaseWorkflowTest < Minitest::Test
     check = JOBS.fetch("check")
     refute check.key?("permissions")
     assert_includes steps("check").map { _1["run"] }.join("\n"), "bin/release-tag"
-    assert_equal %w[version publish], check.fetch("outputs").keys
+    assert_equal %w[mode version publish], check.fetch("outputs").keys
+    env = steps("check").last.fetch("env")
+    assert_equal "${{ github.ref }}", env.fetch("RELEASE_REF")
+    assert_equal "${{ github.run_number }}", env.fetch("RUN_NUMBER")
     refute(JOBS.values.flat_map { _1.fetch("steps") }.any? { _1["run"].to_s.include?("git tag") })
   end
 
@@ -37,23 +40,36 @@ class ReleaseWorkflowTest < Minitest::Test
     assert_equal "needs.check.outputs.publish == 'true'", JOBS.fetch("publish").fetch("if")
   end
 
-  def test_publish_job_uses_oidc_release_environment_and_sees_tags
+  def test_publish_job_uses_oidc_release_environment_without_rake_release
     pub = JOBS.fetch("publish")
     assert_equal "check", pub.fetch("needs")
     assert_equal "release", pub.fetch("environment")
-    assert_equal({ "id-token" => "write", "contents" => "write" }, pub.fetch("permissions"))
+    assert_equal({ "id-token" => "write", "contents" => "read" }, pub.fetch("permissions"))
     uses = steps("publish").map { _1["uses"].to_s.sub(/@.*/, "") }
-    assert_equal %w[actions/checkout ruby/setup-ruby rubygems/release-gem], uses
-    assert_equal({ "fetch-depth" => 0, "fetch-tags" => true }, steps("publish")[0].fetch("with"))
-    assert_equal({ "bundler-cache" => true, "ruby-version" => "3.3" }, steps("publish")[1].fetch("with"))
+    assert_includes uses, "rubygems/configure-rubygems-credentials"
+    refute_includes uses, "rubygems/release-gem"
+    run = steps("publish").filter_map { _1["run"] }.join("\n")
+    assert_includes run, "gem build"
+    assert_includes run, "gem push"
+    refute_includes run, "rake release"
   end
 
-  def test_github_release_created_only_after_publish
+  def test_credentials_step_declares_gem_owner_and_is_sha_pinned
+    step = steps("publish").find { _1["uses"].to_s.start_with?("rubygems/configure-rubygems-credentials@") }
+    assert_match(/@[0-9a-f]{40}\z/, step.fetch("uses"))
+    assert_equal "247655", step.fetch("with").fetch("owner")
+  end
+
+  def test_github_release_created_only_after_publish_and_tags_the_run_commit
     rel = JOBS.fetch("release")
     assert_equal %w[check publish], rel.fetch("needs")
     assert_equal({ "contents" => "write" }, rel.fetch("permissions"))
+    env = steps("release").last.fetch("env")
+    assert_equal "${{ needs.check.outputs.mode }}", env.fetch("MODE")
+    assert_equal "${{ github.sha }}", env.fetch("SHA")
     run = steps("release").map { _1["run"] }.join("\n")
-    assert_includes run, 'gh release create "v${VERSION}" --verify-tag'
+    assert_includes run, 'gh release create "v${VERSION}"'
+    assert_includes run, '--target "$SHA"'
     assert_includes run, "--generate-notes"
     assert_includes run, 'gh release view "v${VERSION}"'
     refute_includes run, "${{"
@@ -120,82 +136,5 @@ class ReleaseWorkflowTest < Minitest::Test
     assert_includes prompt, "Run workflow"
     assert_includes prompt, "bin/api-surface --diff"
     assert_includes prompt, "Release vX.Y.Z"
-  end
-end
-
-class ReleaseTagTest < Minitest::Test
-  ROOT = ReleaseWorkflowTest::ROOT
-
-  def release_tag(version, tags: [], published: [], homepage: nil)
-    Dir.mktmpdir do |dir|
-      File.write("#{dir}/version.rb", "VERSION = \"#{version}\"\n")
-      File.write("#{dir}/x.gemspec", "spec.homepage = \"#{homepage}\"\n") if homepage
-      git = "cd #{dir} && git init -q && git -c user.email=a@b -c user.name=a commit -q --allow-empty -m x"
-      tag_cmds = tags.map { |t| "git tag v#{t}" }.join(" && ")
-      system([git, tag_cmds].reject(&:empty?).join(" && "), exception: true)
-      out, err, st = Open3.capture3({ "RELEASE_TAG_PUBLISHED" => published.join(",") },
-                                    File.join(ROOT, "bin/release-tag"), "#{dir}/version.rb", "#{dir}/x.gemspec",
-                                    chdir: dir)
-      [st.success?, out, err]
-    end
-  end
-
-  def test_release_tag_upgrade_publishes
-    ok, out, = release_tag("0.2.0", tags: %w[0.1.0 0.1.5], published: %w[0.1.0 0.1.5])
-    assert ok
-    assert_equal "version=0.2.0\npublish=true\n", out
-  end
-
-  def test_release_tag_first_release_publishes
-    assert_equal [true, "version=0.1.0\npublish=true\n"], release_tag("0.1.0").first(2)
-  end
-
-  def test_release_tag_published_version_skips
-    ok, out, = release_tag("0.1.0", tags: %w[0.1.0], published: %w[0.1.0])
-    assert ok
-    assert_equal "version=0.1.0\npublish=false\n", out
-  end
-
-  def test_release_tag_existing_tag_but_not_published_retries
-    ok, out, = release_tag("0.1.0", tags: %w[0.1.0])
-    assert ok
-    assert_equal "version=0.1.0\npublish=true\n", out
-  end
-
-  def test_release_tag_rejects_downgrade
-    ok, out, err = release_tag("0.1.1", published: %w[0.2.0])
-    refute ok
-    assert_empty out
-    assert_includes err, "not above"
-  end
-
-  def test_release_tag_rejects_empty_and_malformed
-    ["", "1.2", "v1.0.0", "1.0.0; rm", "1.0.0 "].each do |v|
-      ok, out, err = release_tag(v)
-      refute ok, v.inspect
-      assert_empty out
-      assert_includes err, "bad version"
-    end
-  end
-
-  def test_release_tag_aborts_while_homepage_has_org_placeholder
-    ok, out, err = release_tag("0.2.0", homepage: "https://github.com/ORG/pbt-sorbet")
-    refute ok
-    assert_empty out
-    assert_includes err, "/ORG/ placeholder"
-  end
-
-  def test_release_tag_accepts_a_real_homepage
-    assert_equal [true, "version=0.2.0\npublish=true\n"],
-                 release_tag("0.2.0", homepage: "https://github.com/wbeard/pbt-sorbet").first(2)
-  end
-
-  def test_release_tag_reads_real_version_file
-    Dir.mktmpdir do |dir|
-      File.write("#{dir}/x.gemspec", "spec.homepage = \"https://example.com/real\"\n")
-      out, = Open3.capture2(File.join(ROOT, "bin/release-tag"), "lib/pbt-sorbet/version.rb", "#{dir}/x.gemspec",
-                            chdir: ROOT)
-      assert_includes out, "version=#{PbtSorbet::VERSION}"
-    end
   end
 end

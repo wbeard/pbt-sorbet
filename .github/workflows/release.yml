@@ -1,6 +1,7 @@
 name: release
 
 # Manual only: a person clicking "Run workflow" is the approval gate (this plan cannot require environment reviewers).
+# Run from main: a real release of VERSION. Run from any other branch: a prerelease VERSION.beta.<run_number>.
 # Re-running retries until rubygems.org has the version.
 on:
   workflow_dispatch:
@@ -16,13 +17,17 @@ jobs:
   check:
     runs-on: ubuntu-latest
     outputs:
+      mode: ${{ steps.check.outputs.mode }}
       version: ${{ steps.check.outputs.version }}
       publish: ${{ steps.check.outputs.publish }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0, fetch-tags: true }
       - id: check
-        # bin/release-tag validates the version and sets publish=false when rubygems.org already has it.
+        env:
+          RELEASE_REF: ${{ github.ref }}
+          RUN_NUMBER: ${{ github.run_number }}
+        # bin/release-tag picks main|beta, validates the version and sets publish=false when rubygems.org already has it.
         run: bin/release-tag > "$GITHUB_OUTPUT"
 
   publish:
@@ -32,15 +37,23 @@ jobs:
     environment: release
     permissions:
       id-token: write
-      contents: write
+      contents: read
     steps:
-      # Tags are fetched so `rake release` sees an existing tag and does not re-create it.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { fetch-depth: 0, fetch-tags: true }
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
-        with: { bundler-cache: true, ruby-version: "3.3" }
-      # rake release: tags and pushes v<VERSION>, builds, pushes the gem.
-      - uses: rubygems/release-gem@2654a0fe0dc39725c07fe84d7fe863a084f2424e # v1.5.0
+        with: { ruby-version: "3.3" }
+      # OIDC trusted publishing; the tag is created later by the release job, so no `rake release`.
+      - uses: rubygems/configure-rubygems-credentials@c6ca7f4bac0e29c9bde8eeae0a0a986b27efa05f # v2.2.0
+        # owner: RubyGems account ID (immutable); required for the first push of a gem via a pending trusted publisher.
+        with: { owner: "247655" }
+      - env:
+          # Betas build as <VERSION>.beta.<N> without a committed bump; for main this equals VERSION.
+          PBT_SORBET_GEM_VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          set -eu
+          # Plain gem build, no bundler: an overridden version would not match Gemfile.lock (frozen) and abort.
+          env -u BUNDLE_GEMFILE -u RUBYOPT gem build pbt-sorbet.gemspec
+          gem push "pbt-sorbet-${PBT_SORBET_GEM_VERSION}.gem"
 
   release:
     needs: [check, publish]
@@ -51,9 +64,14 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.check.outputs.version }}
+          MODE: ${{ needs.check.outputs.mode }}
+          SHA: ${{ github.sha }}
         run: |
           set -eu
-          gh release view "v${VERSION}" > /dev/null 2>&1 || gh release create "v${VERSION}" --verify-tag --title "v${VERSION}" --generate-notes
+          flags=""
+          [ "$MODE" = beta ] && flags="--prerelease"
+          # --target creates the tag v<VERSION> on this run's commit.
+          gh release view "v${VERSION}" > /dev/null 2>&1 || gh release create "v${VERSION}" --target "$SHA" --title "v${VERSION}" --generate-notes $flags
 
   verify:
     needs: [check, publish, release]

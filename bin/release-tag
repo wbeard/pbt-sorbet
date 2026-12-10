@@ -1,10 +1,13 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# Decide what release.yml's check job does. Prints GITHUB_OUTPUT lines `version=X` and `publish=true|false`
-# (false: rubygems.org already has it). Aborts on an empty/malformed version or one not above every other tag/release.
+# Decide what release.yml's check job does. Prints GITHUB_OUTPUT lines `mode=main|beta`, `version=X` and
+# `publish=true|false` (false: rubygems.org already has it). Mode is main only when RELEASE_REF is refs/heads/main;
+# otherwise beta: version is "<VERSION>.beta.<RUN_NUMBER>", and the base VERSION must not be published yet.
+# Aborts on an empty/malformed version or one not above every other tag/release.
 # Also aborts while the gemspec homepage still holds the `/ORG/` placeholder.
-# Usage: bin/release-tag [VERSION_FILE [GEMSPEC]]   (needs the tags; network unless RELEASE_TAG_PUBLISHED)
+# Usage: RELEASE_REF=refs/heads/main RUN_NUMBER=17 bin/release-tag [VERSION_FILE [GEMSPEC]]
+# (needs the tags; network unless RELEASE_TAG_PUBLISHED)
 version = File.read(ARGV.fetch(0, "lib/pbt-sorbet/version.rb"))[/VERSION = "([^"]*)"/, 1].to_s
 abort "bad version #{version.inspect}" unless version.match?(/\A[0-9]+\.[0-9]+\.[0-9]+(\.[A-Za-z0-9.]+)?\z/)
 
@@ -26,11 +29,24 @@ published =
     res.code == "200" ? JSON.parse(res.body).map { _1.fetch("number") } : []
   end
 
+beta = ENV["RELEASE_REF"] != "refs/heads/main"
+base = version
+if beta
+  run = ENV["RUN_NUMBER"].to_s
+  abort "bad run number #{run.inspect}" unless run.match?(/\A[1-9][0-9]*\z/)
+  if published.include?(base)
+    abort "#{base} is already published; bump lib/pbt-sorbet/version.rb on your branch first " \
+          "(a beta of a released version sorts below it)"
+  end
+  version = "#{base}.beta.#{run}"
+  abort "#{version} is not a prerelease" unless Gem::Version.correct?(version) && Gem::Version.new(version).prerelease?
+end
+
 publish = !published.include?(version)
 if publish
   tags = `git tag --list 'v*'`.split.map { _1.delete_prefix("v") }
-  known = (tags + published).select { Gem::Version.correct?(_1) && _1 != version }
+  known = (tags + published).select { Gem::Version.correct?(_1) && _1 != base }
   top = known.map { Gem::Version.new(_1) }.max
-  abort "version #{version} is not above existing release #{top}" if top && Gem::Version.new(version) <= top
+  abort "version #{base} is not above existing release #{top}" if top && Gem::Version.new(base) <= top
 end
-puts "version=#{version}", "publish=#{publish}"
+puts "mode=#{beta ? "beta" : "main"}", "version=#{version}", "publish=#{publish}"
