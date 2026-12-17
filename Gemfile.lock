@@ -45,7 +45,7 @@ GEM
     parser (3.3.14.0)
       ast (~> 2.4.1)
       racc
-    pbt (1.0.0)
+    pbt (1.1.0)
     pp (0.6.4)
       prettyprint
     prettyprint (0.2.1)
